@@ -1,0 +1,5 @@
+node_modules/
+.env
+dist/
+# Old Lode Runner saves recovered from browser storage (kids' names; repo is public). See docs/plans/WEB_PLAN.md, Import.
+old-saves/
