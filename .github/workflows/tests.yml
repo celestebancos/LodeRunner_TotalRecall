@@ -1,0 +1,38 @@
+# Runs `npm test` on a clean machine every time a pull request is opened or
+# anything lands on master. Copied from Half Baked's Tests check.
+#
+# Nothing to install: the game is plain files a browser opens, and the tests
+# need only Node.
+#
+# Docs-only changes (*.md, docs/) don't run it at all.
+# Pushes to a branch don't trigger it on their own: the pull request does.
+
+name: Tests
+
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+
+      # The suites never load most of the game's scripts, so a typo in one
+      # would reach the browser as a blank screen. `|| exit 1` because a for
+      # loop reports only its last iteration.
+      - name: Every file parses
+        run: for f in *.js *.mjs tools/*.js; do [ -e "$f" ] || continue; node --check "$f" || exit 1; done
+
+      - name: npm test
+        run: npm test

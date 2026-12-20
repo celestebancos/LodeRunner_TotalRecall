@@ -1,18 +1,14 @@
 {
   "name": "loderunner",
   "version": "1.0.0",
-  "description": "loderunner fork to add ability to import and export custom levels",
-  "main": "flag32Id.js",
-  "directories": {
-    "lib": "lib"
-  },
-  "dependencies": {
+  "private": true,
+  "description": "The family's Lode Runner (a fork of SimonHung's Lode Runner - Total Recall), with custom levels, high scores and saves in the family Supabase project.",
+  "devDependencies": {
     "http-server": "^0.12.3"
   },
-  "devDependencies": {},
   "scripts": {
     "start": "http-server -c-1 -p 8081",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tools/test-migration.js"
   },
   "repository": {
     "type": "git",
