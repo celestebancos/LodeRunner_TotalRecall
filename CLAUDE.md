@@ -1,5 +1,9 @@
 # Working on Lode Runner
 
+- Never touch SimonHung's repo (the `upstream` remote): no pushes, PRs,
+  issues or comments. Our repo is `origin`, celestebancos/LodeRunner_TotalRecall;
+  always pass `--repo celestebancos/LodeRunner_TotalRecall` to `gh`.
+
 - When a change is finished and `npm test` passes, open a pull request; when
   its **Tests** check (`.github/workflows/tests.yml`) is green, merge it into
   `master` (merge commit) without asking first.
