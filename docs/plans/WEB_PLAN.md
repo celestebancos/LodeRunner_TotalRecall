@@ -1,6 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 1 in progress (branch `web-1`, pushed): all items done; PR to `master` and merge still to do. Next: Part 2.
+**Status:** Part 1 done (PR #1, merged 2026-12-20). Next: Part 2.
 (Each part updates this line when it starts and when it ends.)
 
 ## Goal
@@ -141,6 +141,7 @@ Chrome/Edge keep `localStorage` in `%LOCALAPPDATA%\{Google\Chrome|Microsoft\Edge
 - [x] `tools/test-migration.js` (Mazeworks' file of that name tests something else; written fresh): static checks on the migration text (RLS enabled on every `loderunner_*` table, no grant to `anon`, every function has `set search_path = ''`).
 
 Verify: `npm test` green; check file passes. Done when: tables live, repo tidy, Tests check runs on the PR. PR; merge.
+- As built: `gh` has two remotes here (`origin` = celestebancos, `upstream` = SimonHung); `gh repo set-default celestebancos/LodeRunner_TotalRecall` is set locally, but pass `--repo celestebancos/LodeRunner_TotalRecall` to `gh pr` anyway, so a PR never lands on SimonHung's repo. Celeste's Netlify site posts a deploy preview on each PR.
 
 ## Part 2: Signing in
 
