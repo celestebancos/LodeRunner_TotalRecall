@@ -51,6 +51,12 @@ for (const f of funcs) {
   check(name + ': execute revoked from public', revoked);
 }
 
+// Postgres regexes allow at most 255 repeats ({448} fails at run time, on every insert).
+// The first migration's map check had one; 20261220213852 dropped it, so it is skipped.
+const bigRepeats = (sql.replace("check (map ~ '^[ #@hxs$0&-]{448}$')", '').match(/\{(\d+)(?:,(\d*))?\}/g) || [])
+  .filter((r) => r.match(/\d+/g).some((n) => Number(n) > 255));
+check('no regex repeat count over 255', bigRepeats.length === 0, bigRepeats.join(' '));
+
 if (failed) {
   console.log(failed + ' failed');
   process.exit(1);

@@ -15,9 +15,10 @@
   everything is guarded by Row Level Security.
 - Database: `supabase/migrations/` (never edit an applied one; fix forward).
   Family tables (`family_member`, `game_access`) belong to
-  `personal-admin-panel`. After any migration touching `loderunner_*`, run
-  `supabase/checks/loderunner-access.sql` with `execute_sql`; it must end
-  `ALL PASS`.
+  `personal-admin-panel`. `supabase/checks/loderunner-access.sql` proves the
+  access rules (rolled back, must end `ALL PASS`), but the Supabase connector
+  makes the user confirm it each time (it has DELETE/UPDATE). Not routine:
+  run it only after a migration that changes who can do what, and ask first.
 - `old-saves/` (gitignored) holds kids' names from old browser saves: never
   commit it.
 - Plan in progress: `docs/plans/WEB_PLAN.md`.

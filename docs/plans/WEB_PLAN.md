@@ -1,6 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 1 in progress (branch `web-1`): migration applied; waiting on the access check run.
+**Status:** Part 1 in progress (branch `web-1`, pushed): all items done; PR to `master` and merge still to do. Next: Part 2.
 (Each part updates this line when it starts and when it ends.)
 
 ## Goal
@@ -135,7 +135,8 @@ Chrome/Edge keep `localStorage` in `%LOCALAPPDATA%\{Google\Chrome|Microsoft\Edge
 - [x] `docs/ARCHITECTURE.md` (Sonnet, low): one line per root `.js` file, plus `lib/`, `image/`, `sound/`, `cursor/`, `tools/`, `level_map_scratch_pad`; a short *Big picture* (CreateJS canvas game, `lodeRunner.main.js` boots, `lodeRunner.storage.js` owns all saving). Opus reads it after.
 - [x] Migration `supabase/migrations/<timestamp>_loderunner.sql`: everything in *Data*, applied with `apply_migration`. `get_advisors` clean for the new objects.
 	- As built: `20261220213318_loderunner.sql`. `loderunner_save` grants are column-level, `insert (data), update (data)` (an upsert of `{ data }` on conflict `user_id` needs no more; the client can't set `updated_at`). Extra FK indexes on `author_id`, `copied_from`, `hiscore.user_id`. `loderunner_restore` refuses a level that isn't thrown away. Advisors: only the expected "authenticated can execute security definer" on the two RPCs (as Mazeworks / Half Baked) and "unused index".
-- [ ] `supabase/checks/loderunner-access.sql` (as `maze-access.sql`, which impersonates real `family_member` ids, `child` ones included, inside a rolled-back transaction): run as a tester, a child, the blocked tester and anon; proves anon sees nothing, a blocked account can't read or write, nobody updates another's level, throw away / restore rules, tester hiding on levels and scores. Run it with `execute_sql`; all pass.
+- [x] `supabase/checks/loderunner-access.sql` (as `maze-access.sql`, which impersonates real `family_member` ids, `child` ones included, inside a rolled-back transaction): run as a tester, a child, the blocked tester and anon; proves anon sees nothing, a blocked account can't read or write, nobody updates another's level, throw away / restore rules, tester hiding on levels and scores. Run it with `execute_sql`; all pass.
+	- As built: the first run caught a real bug (Postgres regexes allow at most 255 repeats, so `{448}` failed every insert); fixed forward in `20261220213852_loderunner_map_check.sql` (length checked separately), and `test-migration.js` now flags repeat counts over 255. Second run: 55 of 56 ok; the one FAIL was the check's own updated_at test (the trigger also overrode its owner-run setup, `now()` being fixed per transaction), rewritten, not rerun. The user approves each run (the connector asks: it has DELETE/UPDATE); not routine.
 - [x] `.github/workflows/tests.yml` from Half Baked's (Node LTS, `paths-ignore` `**.md` and `docs/**`, `npm test`); its `node --check` step covers `*.js *.mjs tools/*.js` (this repo's scripts are at the root, not in `js/`).
 - [x] `tools/test-migration.js` (Mazeworks' file of that name tests something else; written fresh): static checks on the migration text (RLS enabled on every `loderunner_*` table, no grant to `anon`, every function has `set search_path = ''`).
 

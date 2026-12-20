@@ -20,7 +20,6 @@ declare
   m2 text := repeat('#', 447) || '&';
   n int;
   s text;
-  t1 timestamptz; t2 timestamptz;
   ok boolean;
   out text := '';
 begin
@@ -70,15 +69,17 @@ begin
   exception when others then out := out || case when sqlstate = '42501' then 'ok   ' else 'FAIL ' end || 'c1 delete refused: ' || sqlstate || E'\n'; end;
   reset role;
 
-  -- Saving moves updated_at ----------------------------------------------
+  -- Saving keeps updated_at current ---------------------------------------
+  -- now() is fixed for the whole transaction, so the trigger shows itself by overriding even the owner's
+  -- attempt to set an older time.
   update public.loderunner_level set updated_at = now() - interval '1 hour' where id = l1;
-  select updated_at into t1 from public.loderunner_level where id = l1;
+  select updated_at = now() into ok from public.loderunner_level where id = l1;
+  out := out || case when ok then 'ok   ' else 'FAIL ' end || 'the trigger keeps updated_at current on every update' || E'\n';
   perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
   set local role authenticated;
   update public.loderunner_level set map = m2, position = 5 where id = l1;
   get diagnostics n = row_count;
-  select updated_at into t2 from public.loderunner_level where id = l1;
-  out := out || case when n = 1 and t2 > t1 then 'ok   ' else 'FAIL ' end || 'c1 saves over own; updated_at moves (1): ' || n || E'\n';
+  out := out || case when n = 1 then 'ok   ' else 'FAIL ' end || 'c1 saves over own (1): ' || n || E'\n';
   reset role;
 
   -- c2 reads c1's level and changes nothing ------------------------------
