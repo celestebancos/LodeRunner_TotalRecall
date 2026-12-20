@@ -1,0 +1,268 @@
+# Lode Runner on the web (Supabase + Netlify)
+
+**Status:** Planned, not started. Next: Part 1.
+(Each part updates this line when it starts and when it ends.)
+
+## Goal
+
+Move the family's Lode Runner (this fork of SimonHung's Lode Runner – Total Recall) to `https://loderunner.claudiu.win`, behind the family sign-in, with custom levels, high scores and everything else the game saves in the shared family Supabase project instead of each browser's `localStorage`. Everyone plays everyone's levels. Updating the game becomes merging to `master`.
+
+Why: the other family games already run this way. Models: `D:\3. Programming Celeste\maze-engine\docs\plans\completed-plans\WEB_PLAN.md` (Mazeworks) and `D:\3. Programming Celeste\half-baked\docs\plans\completed-plans\WEB_PLAN.md` (Half Baked). Read their *Facts*, *Traps* and "As built" notes before any part.
+
+## Non-goals
+
+- No guest / signed-out play (house rule). Signed out shows only the sign-in card.
+- No runtime npm dependencies, bundler or build step. CreateJS stays; the game stays classic scripts on globals.
+- No changes to game rules, guard AI or built-in level data.
+- No Realtime, no Edge Functions, no feedback (Feedback + Inbox is a later TODO item).
+- No earlier saves of levels, no named level sets, no level names (`docs/MAYBE_SOMEDAY.md`).
+- Old high scores are not imported (start fresh).
+- The `claudiu-url-sharing` branch (unfinished `?map=` links, level-passed dialog) is not merged or ported; it stays as a record.
+
+## The user's decisions
+
+- Full family sharing, like Mazeworks: family email + password accounts, shared `claudiu.win` sign-in cookie, parent access switch (`game_access`), levels and high scores in the database.
+- **One level list per person** (today's single "user created" list, per account). Version select shows one entry per person who has levels.
+- **High scores:** one family table per game version / person's list, shown in the game as today's top 10; the signed-in name is the high-score name (no typing). Progress and best-per-level stay personal.
+- **Sync as much as possible:** every other saved thing (progress, best-per-level, settings, the editor's unfinished level) follows the account between computers.
+- Extras: a link straight to a level, a "copied from" line on copied levels, a warning before saving over a level changed on another computer. Parents may throw away and restore anyone's level; nobody saves over somebody else's.
+- Live code starts from `master` as it is today.
+- Git: as Half Baked: each part on a branch → PR to `master` → `npm test` and the Tests check green → merge commit, without asking. Docs-only changes (only `*.md` / `docs/`) skip the tests, locally and in CI.
+- Import every old custom level from every computer and browser profile that has them, including deleted ones still recoverable from the browser's files. The kid laptop is made reachable by the user when Part 7 runs.
+- Celeste's old site (`https://loderunnerwebgame.netlify.app`, on her Netlify account) rebuilds from `master` on every push. Fine that it changes mid-plan; nobody is playing.
+- The kids' links page entry moves to the new address.
+
+## Claude's calls
+
+- **Hosting:** new Netlify site `bancos-loderunner` in the user's team (`claudiubancos`, Free plan). A site transfer from Celeste's team needs one person to be Owner/Developer on both teams, and Free teams can't add members (Netlify docs, "Transfer a project"), so it isn't available. The old address redirects to the new one through a domain rule in `netlify.toml`, which Celeste's site picks up by itself since it builds `master`. Nothing for Celeste to do.
+- Address `loderunner.claudiu.win`. Cloudflare CNAME, DNS only, as the siblings; ask the user before adding it.
+- `game_access` key `loderunner`; `{ key: "loderunner", name: "Lode Runner" }` in `D:\1. Programming\personal-admin-panel\src\games.ts`.
+- supabase-js from esm.sh with Mazeworks' pinned import map; only `cloud-client.mjs` imports it (async module script). A CDN outage gives "Can't reach the internet", not a blank page.
+- Per-account local copies: `setStorage` / `getStorage` / `clearStorage` in `lodeRunner.storage.js` (every `localStorage` access goes through them) prefix keys with `<userId>:`. Old unprefixed keys are never read, written or deleted.
+- Your own list stays `PLAY_DATA_USERDEF` (999), so the editor code paths keep working; other people's lists get `playData` 1001, 1002, … assigned per page load.
+- Others' levels are play-only. To change one, the editor's existing "start from another version's level" copies it into your list (`copied_from` set).
+- Throwing away (the editor's delete) sets `deleted_at` via RPC. Restoring puts it back at the end of its author's list. A **Thrown away** dialog (HTML, opened from the signed-in name menu) lists your own thrown-away levels, and for parents everyone's, with Restore.
+- Sync is last-writer-wins on one row per person; a copy stays in `localStorage` as the crash net.
+- Test accounts are testers; their levels and scores are hidden from non-testers (platformer / Mazeworks tester hiding). Never seed anything as a non-tester.
+- Stop tracking `node_modules`; add `.gitignore`. `npm start` (http-server) stays the local server.
+- `netlify.toml` copies only runtime files into `dist/` (`tools/` holds disk images and an `.exe`); `Cache-Control: no-cache`. Web manifest so Edge can install it.
+- New docs: `CLAUDE.md`, `docs/ARCHITECTURE.md`. The upstream README stays, apart from the play link and short *Playing it* / *Running it locally* sections.
+- Tests: ports of Mazeworks' `tools/fake-cloud.js`, `pretend-supabase.js`, `headless.js`, `check-sign-in.js` (CommonJS like Mazeworks; this repo has no `"type": "module"`), and a GitHub Actions Tests check like Half Baked's.
+- Import reads Chrome/Edge `localStorage` files directly (see *Import*). No secret key: a temporary token-checked function, dropped after (Half Baked Part 8 approach). The unedited first-run default level ("Double Happy", `createUserDefaultLevel`) is skipped. Identical maps by the same account are imported once. Recovered deleted levels are listed in the dry run as "deleted earlier"; the user says which go in live and which go in thrown away.
+- At most 120 live levels per person (`MAX_EDIT_LEVEL`), enforced by the client as today.
+
+## Facts an implementer needs
+
+- Supabase project **Bancos Family Database**, ref `dhmuuntdblzcqdofsuyt`. Publishable key: in `D:\3. Programming Celeste\maze-engine\js\cloud-client.mjs`. Tables `loderunner_*` in `public`. Use the Supabase connector (`apply_migration`, `execute_sql`, `get_advisors`).
+- Shared family objects (owned by `D:\1. Programming\personal-admin-panel`): `family_member(user_id, role, display_name)` (select shows a person only their own row; parents all), roles `parent` / `child` / `tester` / `tester_blocked`; `game_access(user_id, game, allowed)`; `has_game_access(game text)`; `family_is_parent()`; `family_is_tester(who uuid)`. Tester hiding: `not family_is_tester(author_id) or family_is_tester((select auth.uid()))`.
+- Patterns to copy: Mazeworks `supabase/migrations/20261206074706_maze_worlds.sql`, `supabase/checks/maze-access.sql`, `js/cloud.js`, `js/cloud-client.mjs`, `index.html` import map, `tools/*`, `.github/workflows/tests.yml`, `netlify.toml`, `maze.webmanifest`; Half Baked `.github/workflows/tests.yml` (docs-only skip), `tools/test-netlify.js`, `tools/import-kitchens.js`, `CLAUDE.md`.
+- Test accounts: `claude-test-1@claudiu.win`, a `tester_blocked` one, "Claude Test Admin"; all testers, none a parent. Claude never types a real account's password; real-account checks are the user's.
+- **Game storage on `master`** (`lodeRunner.def.js` *LocalStorage* block, `lodeRunner.storage.js`, `lodeRunner.hiscore.js`):
+	- Custom levels: one list per browser. `loderunner_editInfo` = `{ no, id: [120 slot numbers] }`; level *n* is `loderunner_userLevel` + 3-digit `id[n-1]`. A level is a 448-char string (28×16, `NO_OF_TILES_X` × `NO_OF_TILES_Y`), tiles from ` #@H-XS$0&`. Functions: `getEditLevelInfo`, `addEditLevel`, `setEditLevel`, `delEditLevel`, `setEditLevelInfo`; state `editLevelData`, `editLevels`, `editLevelInfo`.
+	- Editor's in-progress level: `loderunner_testlevel` `{ level, map, pass, fromPlayData, fromLevel }`.
+	- Challenge high scores: `loderunner_hiScore<playData>`, top `MAX_HISCORE_RECORD` = 10, names ≤ `MAX_HISCORE_NAME_LENGTH` = 12; name entry `inputHiScoreName` in `lodeRunner.hiscore.js`.
+	- Progress / best per level: `loderunner_classicInfo<n>`, `loderunner_modernInfo<n>`, `loderunner_modernScore<n>`, `loderunner_userInfo`, `loderunner_userScore` (`getModernInfo`, `getModernScoreInfo`, … switch on `playData`).
+	- Settings and misc: theme, theme colors, repeat action, gamepad mode, player name, uid, last play mode, first run.
+	- Version menu ↔ `playData`, all in `lodeRunner.menu.js`: `playData2GameVersionMenuId()`, `menuIdToPlayData()` (returns `PLAY_DATA_USERDEF` for the last entry), `playDataToTitleName`, `customItemInfo.name`, `getPlayVerData`, `playDataNameUserDef`; level select `selectDialog`. (`lodeRunner.storage.js` calls an undefined `playData2MainMenuId`, an upstream bug; replace that call with `playData2GameVersionMenuId()`.)
+	- Menus per list: built-in versions offer Challenge (`PLAY_CLASSIC`) and Training (`PLAY_MODERN`); the custom list's menu (`editPlay`) offers only Edit Mode and Play Mode. High scores are recorded only in `PLAY_CLASSIC` (`showScoreTable` in `lodeRunner.hiscore.js`, whose `init`, `getHiScoreInfo`, `setHiScoreInfo`, `updateScoreInfo`, `inputHiScoreName` are synchronous inner functions; stored rows are `{ s, n, l }`).
+	- Boot: `init()` in `lodeRunner.main.js` calls `loadStoreVariable()`, then `getEditLevelInfo()`. `getLastPlayInfo` drops a saved `d > maxPlayId` unless it is 999. `getPlayerName()` returns the stored name; `inputPlayerName` in `lodeRunner.hiscore.js` asks for one.
+- `master`'s layout differs from `claudiu-url-sharing`: on `master`, level data files (`lodeRunner.v.*.js`, `lodeRunner.wData.js`, `lodeRunner.demoData*.js`), `lodeRunner.ico` and `cursor/` sit at the repo root. Read files from `master`, not from that branch.
+- Kids' links: row in `public.links_link` titled "Lode Runner Web Game" (url `https://loderunnerwebgame.netlify.app/`, image `LodeRunner.png`); also `D:\1. Programming\kids-links-website\data\links.js` and `supabase/seed/links.sql` (that repo's rule: commit, don't push unless asked).
+- Netlify: the user's GitHub app installation for `celestebancos` is 64440961 (used for Mazeworks and Half Baked). If `celestebancos/LodeRunner_TotalRecall` isn't visible to it, stop and tell the user (Celeste adds the repo to the app's selected repositories).
+
+## Data
+
+```sql
+create table public.loderunner_level (
+  id          uuid primary key default gen_random_uuid(),
+  author_id   uuid not null default auth.uid() references auth.users(id),
+  author_name text not null default '' check (char_length(author_name) <= 60),  -- display name at save time (family_member is not readable by others)
+  position    int  not null,                     -- order in the author's list; gaps allowed; ordered ascending
+  map         text not null check (map ~ '^[ #@HXS$0&-]{448}$'),
+  copied_from uuid references public.loderunner_level(id) on delete set null,
+  deleted_at  timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create table public.loderunner_hiscore (            -- append-only; the game shows the top 10 per board
+  id         bigint generated always as identity primary key,
+  board      text not null check (board ~ '^(v[0-9]+|u:[0-9a-f-]{36})$'),  -- 'v<playData>' built-in version, 'u:<author uuid>' a person's list
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name       text not null check (char_length(name) between 1 and 60),
+  score      int  not null check (score >= 0),
+  level      int  not null check (level >= 1),
+  created_at timestamptz not null default now()
+);
+
+create table public.loderunner_save (               -- everything else the game saves, one row per person
+  user_id    uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  data       jsonb not null check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 300000),
+  updated_at timestamptz not null default now()
+);
+```
+
+Grants and policies (Part 1; mirror the Mazeworks migration):
+
+- `anon`: nothing on any table.
+- `loderunner_level`: select; column grants `insert (author_name, position, map, copied_from)`, `update (author_name, position, map)`. Select: `has_game_access('loderunner')` and (`deleted_at is null` or own or `family_is_parent()`) and tester hiding. Insert: own and access. Update: own, not deleted, access. RPCs (security definer, `set search_path = ''`): `loderunner_throw_away(level uuid)` (author or parent; access) and `loderunner_restore(level uuid)` (author or parent; access; sets `position` to the author's max live position + 1). `updated_at` trigger `loderunner_touch_updated_at`. Index `(author_id, position) where deleted_at is null`.
+- `loderunner_hiscore`: select and `insert (board, name, score, level)` with check own + access. Select: access and tester hiding on `user_id`. No update/delete grants. Index `(board, score desc)`.
+- `loderunner_save`: select, insert, update; one policy `user_id = (select auth.uid())` and access. `updated_at` trigger.
+
+`data` in `loderunner_save` = `{ "<key without the user prefix>": "<string value>", … }` for every synced key (see Part 4).
+
+Level row shape in JS (`LR.Cloud.levels()`; `LR` is the new global for cloud code): `{ id, authorId, author, position, map, copiedFrom, updatedAt }` from `author_name`, `position`, `map`, `copied_from`, `updated_at` (ISO string, kept for the conflict check).
+
+## Import (how old levels are read)
+
+Chrome/Edge keep `localStorage` in `%LOCALAPPDATA%\{Google\Chrome|Microsoft\Edge}\User Data\<Profile>\Local Storage\leveldb`. Copy the folder (skip `LOCK`; works while the browser runs) and read the copy.
+
+- **Live entries:** open with `classic-level` (keyEncoding/valueEncoding `buffer`, `createIfMissing: false`). Key = `_` + origin + `\0` + encoding byte + key (`\x01` latin1, `\x00` UTF-16LE). Value = encoding byte, then the text.
+- **Deleted leftovers:** LevelDB keeps old and deleted entries in `.ldb` tables until compaction. Read every `.ldb` raw (footer → index block → data blocks, `snappyjs` for compressed blocks; internal key = user key + 8-byte tag, `tag >> 8` = sequence, low byte = type, 1 value / 0 deletion) and keep the newest *value* per origin + key. `.log` files hold recent writes as 32 KB-block records of write batches; parse them too (record header: crc32 4, length 2, type 1; batch: seq 8, count 4, then entries of type byte + varint-length key [+ value]).
+- Working throwaway versions: `D:\3. Programming Celeste\loderunner-old-saves\read.js` (live) and `raw.js` (`.ldb` leftovers; no `.log` yet). Its JSON dumps there (`{ source, entries: [{ origin, key, seq, type, v, file }] }`, Lode Runner keys only) are a safety copy made 2026-12-19, in case Chrome compacts the leftovers away before Part 7.
+- Found so far: this computer's Chrome `Default`: `http://loderunnerwebgame.com` 2 levels (deleted earlier, player "CLAUDIU"), `https://loderunnerwebgame.netlify.app` 1 live (player "C"), `http://127.0.0.1:5500` 4 live (player "CLAUDIU"). `\\CELESTE-DESKTOP\Users\celes` Chrome `Default`: `https://loderunnerwebgame.netlify.app` 6 levels (deleted earlier, player "PEBBLES"). No other profile on either computer has any. Kid laptop: not yet scanned.
+- A level list's order: the newest `loderunner_editInfo` value's `id` array (live, or leftover for deleted lists).
+
+---
+
+## Part 1: Repo tidy, database, Tests check
+
+**Who:** Opus; `docs/ARCHITECTURE.md` by Sonnet (low). **Inherits:** nothing. Start from `master`: `git checkout master && git pull`, branch `web-1`. This plan, `TODO.md` and `docs/MAYBE_SOMEDAY.md` were written on `claudiu-url-sharing`; bring them over with `git checkout origin/claudiu-url-sharing -- docs/plans/WEB_PLAN.md TODO.md docs/MAYBE_SOMEDAY.md`.
+
+- [ ] `git rm -r --cached node_modules`; `.gitignore` with `node_modules/`, `.env`, `dist/`. Move `http-server` to `devDependencies`. `package.json` `test` chains each suite with `&&` as Half Baked's does; each part appends its new `tools/test-*.js` there. This part: `node tools/test-migration.js`.
+- [ ] `CLAUDE.md`: git rule (Half Baked's wording, branch `master`); docs-only rule: when a change touches only `*.md` / `docs/`, don't run `npm test` (CI skips it through `paths-ignore`); "before pushing: `npm test`"; game is classic scripts on globals; cloud code only in `cloud.js` / `cloud-client.mjs`; no secret key; read `docs/ARCHITECTURE.md`.
+- [ ] Blocked test account: `insert into public.game_access (user_id, game, allowed) select user_id, 'loderunner', false from public.family_member where role = 'tester_blocked' on conflict do nothing` (in the migration; Half Baked did the same).
+- [ ] `docs/ARCHITECTURE.md` (Sonnet, low): one line per root `.js` file, plus `lib/`, `image/`, `sound/`, `cursor/`, `tools/`, `level_map_scratch_pad`; a short *Big picture* (CreateJS canvas game, `lodeRunner.main.js` boots, `lodeRunner.storage.js` owns all saving). Opus reads it after.
+- [ ] Migration `supabase/migrations/<timestamp>_loderunner.sql`: everything in *Data*, applied with `apply_migration`. `get_advisors` clean for the new objects.
+- [ ] `supabase/checks/loderunner-access.sql` (as `maze-access.sql`, which impersonates real `family_member` ids, `child` ones included, inside a rolled-back transaction): run as a tester, a child, the blocked tester and anon; proves anon sees nothing, a blocked account can't read or write, nobody updates another's level, throw away / restore rules, tester hiding on levels and scores. Run it with `execute_sql`; all pass.
+- [ ] `.github/workflows/tests.yml` from Half Baked's (Node LTS, `paths-ignore` `**.md` and `docs/**`, `npm test`); its `node --check` step covers `*.js *.mjs tools/*.js` (this repo's scripts are at the root, not in `js/`).
+- [ ] `tools/test-migration.js` (as Mazeworks'): static checks on the migration text (RLS enabled on every `loderunner_*` table, no grant to `anon`, every function has `set search_path = ''`).
+
+Verify: `npm test` green; check file passes. Done when: tables live, repo tidy, Tests check runs on the PR. PR; merge.
+
+## Part 2: Signing in
+
+**Who:** Opus; tool ports (first step) Sonnet (medium) with that step's text as the brief. **Inherits:** Part 1.
+
+Read first: Mazeworks plan Part 2 and its "As built" notes; `maze-engine/js/cloud.js`, `js/cloud-client.mjs`, its `index.html`; Half Baked plan Part 2 "As built"; here `lodeRunner.main.js` (boot: the code around `loadStoreVariable()`), `lodeRunner.storage.js`, `index.html`.
+
+- [ ] Tool ports (Sonnet, medium): start from `maze-engine/tools/headless.js`, `pretend-supabase.js`, `fake-cloud.js` (CommonJS; keep that style). Changes:
+	- `headless.js`: serve this repo on a free port.
+	- `fake-cloud.js`: replace the `maze_*` tables with the three tables in *Data*: columns and defaults (`loderunner_hiscore.id` an increasing integer), column grants, policies, `check` constraints (the `map` regex, `board` regex, sizes), RPCs `loderunner_throw_away({ level })`, `loderunner_restore({ level })` (position = author's max live + 1), `has_game_access({ game })` (false only for a user with `blocked: true`). Query support needed later: `.select()`, `.insert()`, `.update()`, `.upsert()` (for `loderunner_save`), `.eq()` (including on `updated_at`, returning zero rows when it doesn't match), `.is()`, `.order()` (several columns, `ascending` flag), `.limit()`, `.single()` / `.maybeSingle()`.
+	- Made-up accounts (in `fake-cloud.js` and `pretend-supabase.js`): `<name>@example.test` / `made-up-<name>`, ids `00000000-0000-4000-9000-00000000000<i>`: ada (Ada, child), ben ("Bartholomew Benjamin", child), mum (parent), tess ("Claude Test Admin", tester), bex ("Blocked Tester", `tester_blocked`, `blocked: true`). No admin flag.
+	- `pretend-supabase.js` answers the `loderunner_*` REST and RPC paths.
+	- Add `tools/test-fake-cloud.js` (append to `npm test`): one insert / select per table, both RPCs, one refused write per table, bex refused everywhere.
+- [ ] `index.html`: import map (Mazeworks' pinned versions) and `<script type="module" async src="cloud-client.mjs" onerror="window.lrCloudFailed = true; window.dispatchEvent(new Event('lr-cloud-failed'))">`.
+- [ ] `cloud-client.mjs` (Mazeworks' port) and `cloud.js` (classic script, global `LR.Cloud`): `attach`, `ready` (rejects after ~8 s or on `lr-cloud-failed`), `me()` → `{ id, name, isParent, isTester } | null`, `current()`, `signIn`, `signOut`, `onChange`, `watchAccess()` (game `loderunner`; blocked page `https://bancos-kids-links.claudiu.win/blocked?game=loderunner&back=<url>`; an error never blocks).
+- [ ] Boot in two halves: the game's start (title / demo) waits behind the sign-in card until `afterSignIn(me)`. Its order, fixed for the whole plan (later parts insert their steps where marked): (1) await the first `has_game_access` answer; (2) set the storage prefix; (3) *Part 4: pull the sync row*; (4) *Part 3: load levels*; (5) today's `init()` from `loadStoreVariable()` on (including the `getEditLevelInfo()` call Part 3 replaces) and the rest of the start. Signed-out: card only; `ready()` failed: "Can't reach the internet" + Try again. `onChange` to another account reloads. Keys do nothing to the game while the card is up.
+- [ ] Sign-in card (email, password, Sign in, wrong-password message, no sign-up), HTML over the canvas. The signed-in name sits in a corner outside the canvas; clicking it shows a small menu with Sign out (Part 5 adds Thrown away).
+- [ ] `setStorage` / `getStorage` / `clearStorage`: prefix `<userId>:`; no prefix set → do nothing (reads return null).
+- [ ] `tools/check-sign-in.js` (Mazeworks' port): sign in, name shown, sign out, wrong password, esm.sh blocked → message, blocked account → blocked page, storage keys carry the user id, layout at 1280×720 and 1024×640 (canvas and name don't overlap). Not in `npm test` (needs Chrome and esm.sh).
+
+Verify: `npm test`; `node tools/check-sign-in.js`. Done when: the game needs sign-in and each account has its own local saves. PR; merge.
+
+## Part 3: Levels in the database
+
+**Who:** Opus; screenshot review by a Sonnet subagent. **Inherits:** Parts 1–2 (`LR.Cloud`, the storage prefix, fake cloud).
+
+Read first: `lodeRunner.storage.js` edit-mode block, `lodeRunner.edit.js`, `lodeRunner.menu.js` (version menu, `selectDialog`), `lodeRunner.main.js` uses of `PLAY_DATA_USERDEF`, `lodeRunner.info.js`.
+
+- [ ] `LR.Cloud.levels()` loads all visible live levels once in `afterSignIn` step (4) (one select, ordered by `author_name`, `position`). Own levels fill `editLevelData` / `editLevels`, replacing `getEditLevelInfo()`'s `loderunner_editInfo` / `loderunner_userLevel*` reads; keep each level's `id` and `updatedAt` beside it (parallel array `editLevelRefs`).
+- [ ] Other people's lists: each author with ≥1 live level gets a `playData` from 1001 up, named `<author>'s Levels`, sorted by name. Your own list keeps `PLAY_DATA_USERDEF`, also shown as `<your name>'s Levels`. Teach every `playData` switch about the 1001+ range: `getModernInfo`, `setModernInfo`, `clearModernInfo`, `getModernScoreInfo`, `setModernScoreInfo`, classic info, `getLastPlayInfo` (a saved `d` ≥ 1001 falls back to version 1; the numbers change between page loads), and in `lodeRunner.menu.js` `menuIdToPlayData`, `playData2GameVersionMenuId`, `playDataToTitleName`, `getPlayVerData`. For these lists `levelData` = that list's maps; progress key `loderunner_packInfo_<authorId>`; best-per-level key `loderunner_packScore_<authorId>` stored as `{ <levelId>: score }` and turned into the array the game expects on load. Their menu is the custom list's menu without Edit Mode (Play Mode, plus Challenge if *Open question* 22 says so).
+- [ ] The editor's test level records where it was copied from by id: when `fromPlayData` is a person's list, also store `fromLevelId` (the level's uuid) in `loderunner_testlevel`; `copied_from` comes from `fromLevelId`, never from `fromPlayData` / `fromLevel` (those numbers change between loads).
+- [ ] Version menu fits the extra entries (scroll or two columns, whichever reads better in a screenshot at both sizes). With no levels by anyone else, it looks as today.
+- [ ] Editor saves: `addEditLevel` → insert (`position` = max own + 1, `author_name` = `me().name`, `copied_from` when the test level came from another person's list via `fromPlayData` / `fromLevel`); `setEditLevel` → update `map` by id; `delEditLevel` → `loderunner_throw_away`, then the game's own shift of the local arrays. Local state changes at once; a failed write shows a message ("Couldn't save. Check the internet and try again.") and keeps the editor's test level so nothing is lost.
+- [ ] Remove the `createUserDefaultLevel` first-run seeding (it would put "Double Happy" in every new account's list).
+- [ ] `tools/test-levels.js` (in `npm test`, against `fake-cloud.js`, loading `lodeRunner.storage.js` in a `vm` context with stubbed canvas globals as needed): add / change / throw away updates both the DB and `editLevelData`; another person's list appears with the right maps; a child can't update another's level.
+- [ ] `tools/check-levels.js` (headless, pretend Supabase): make a level as ada, see it as ben under "Ada's Levels", play it; screenshots at 1280×720 and 1024×640 of the version menu with 4 people's lists (Sonnet reviews).
+
+Done when: levels live only in the database and everyone sees everyone's. PR; merge.
+
+## Part 4: High scores and sync
+
+**Who:** Opus. **Inherits:** Parts 1–3 (lists and their `playData`).
+
+Read first: `lodeRunner.hiscore.js`, `lodeRunner.storage.js` (`setStorage` and friends, player name, uid).
+
+- [ ] Board key: built-in versions `v<playData>`; a person's list `u:<authorId>` (your own list too). Scores are recorded in Challenge mode only, as today; `u:` boards fill only if *Open question* 22 adds Challenge to people's lists (then this part adds it: the custom list's menu gets a Challenge entry that plays the list in order with lives and score, as `PLAY_CLASSIC` does for a built-in version).
+- [ ] `showScoreTable`'s `init` becomes async: draw the table frame with "Loading…", select the top 10 for the board (`order score desc, created_at asc`, `limit 10`) mapped to today's `{ s, n, l }` rows, then draw. When a score qualifies, insert `{ board, name: me().name, score, level }` instead of calling `inputHiScoreName` (no name entry), and show the table with the new row highlighted as today. Names shown upper-cased and cut to `MAX_HISCORE_NAME_LENGTH` as today. Select or insert failing: show the table from what loaded (or empty) with a short "Couldn't reach the high scores" line; the game carries on as after any score table.
+- [ ] Sync: synced keys = every key passing through `setStorage` except `loderunner_userLevel*`, `loderunner_editInfo`, `loderunner_hiScore*`, `loderunner_uid`, `loderunner_player`. The stamp `<userId>:loderunner__syncedAt` (the `updated_at` last pulled or pushed) is written with `localStorage` directly, not `setStorage`, so it never syncs.
+	- `afterSignIn` step (3): fetch the row. Row newer than `syncedAt` (or no local stamp) → replace the local synced keys with it. Else, if local has changes → push.
+	- Any synced `setStorage` / `clearStorage` marks dirty and pushes after 3 s quiet (upsert whole `data`), and at once on `visibilitychange` → hidden. Failures retry on the next change; no message.
+- [ ] Player name: `getPlayerName()` returns `me().name`; `setPlayerName` does nothing; every caller of `inputPlayerName` / `inputHiScoreName` skips the prompt and goes on as if the name had been entered.
+- [ ] `tools/test-sync.js` and `tools/test-hiscore.js` (in `npm test`, fake cloud): two "computers" (two storage maps, one account) pass progress back and forth; newest wins; a qualifying score lands on the right board with the account name; tester's scores hidden from ada.
+
+Done when: scores are family-wide and progress follows the account. PR; merge.
+
+## Part 5: Link to a level, copied-from line, save conflict, Thrown away
+
+**Who:** Opus; screenshot review by a Sonnet subagent. **Inherits:** Parts 1–4.
+
+- [ ] `?level=<uuid>`: after sign-in, open that list's Play Mode at that level (own → `PLAY_DATA_USERDEF`). Not found or thrown away → normal start with a short message. A "Copy link" button for the level shown in `selectDialog` (Opus picks the spot; check both sizes). Copying shows "Link copied".
+- [ ] Copied-from line: where `selectDialog` shows a level's info (`setLevelInfo`), levels with `copiedFrom` show "Copied from <author>'s level <n>" (`<n>` = the source's 1-based place in its author's current live list, not its `position` value; "Copied from a level that's gone" when not visible).
+- [ ] Save conflict: `setEditLevel`'s update sends `.eq('updated_at', ref.updatedAt)`; zero rows → HTML dialog "This level was changed on another computer since you opened it." with **Save as a new level** / **Save over it anyway**. Refresh `updatedAt` after every save.
+- [ ] Thrown away dialog (HTML), from the name menu: your thrown-away levels, and for parents everyone's grouped by author, each as a small map picture (draw the 448 chars onto a 28×16-cell canvas with flat tile colours), with Restore (`loderunner_restore`, then reload the lists).
+- [ ] Extend `tools/check-levels.js`: link opens the level; conflict dialog shows when the row changed underneath; restore brings a level back at the end of its list.
+
+Done when: all three extras work in the headless checks. PR; merge.
+
+## Part 6: Going live
+
+**Who:** Opus; screenshot review looked at directly (two shots). **Inherits:** Parts 1–5.
+
+- [ ] `loderunner.webmanifest` (name "Lode Runner", icon from `image/lodeRunner.png` (or the `.ico` if it's the only square one), `start_url` / `scope` `/`, `display: standalone`), linked from `index.html`.
+- [ ] `netlify.toml`: command copies the runtime files (`index.html`, root `*.js` and `*.mjs`, `lib`, `image`, `sound`, `cursor`, `lodeRunner.ico`, the manifest) into `dist/`; publish `dist`; `Cache-Control: no-cache` on `/*`. Redirect: `from = "https://loderunnerwebgame.netlify.app/*"`, `to = "https://loderunner.claudiu.win/:splat"`, `status = 301`, `force = true`. `tools/test-netlify.js` (Half Baked's port, in `npm test`): every path `index.html` or the manifest names is in the copy list.
+- [ ] Netlify site `bancos-loderunner` (Netlify connector, else CLI), linked to `celestebancos/LodeRunner_TotalRecall` `master` with `netlify api updateSite` (installation 64440961, `allowed_branches: ["master"]`). Turn off `built_with_badge_enabled`, rebuild.
+- [ ] DNS: tell the user the record (`CNAME loderunner → bancos-loderunner.netlify.app`, DNS only, TTL auto, zone `claudiu.win`, id `ff186a55c3b5410ea92b9981f07c1a79`) and add it with the Cloudflare connector after a yes. `custom_domain` via `updateSite`; certificate via `provisionSiteTLSCertificate`. Confirm HTTPS 200 and http → https 301.
+- [ ] `personal-admin-panel/src/games.ts`: add `{ key: "loderunner", name: "Lode Runner" }`; follow that repo's `CLAUDE.md` (its browser test counts the switches).
+- [ ] Kids' links: `update public.links_link set url = 'https://loderunner.claudiu.win/', title = 'Lode Runner' where title = 'Lode Runner Web Game'` (show the user the statement first); same change in `kids-links-website/data/links.js` and `supabase/seed/links.sql`, committed there, not pushed.
+- [ ] README: play link → `https://loderunner.claudiu.win`; add *Playing it* (address, sign in, install from Edge) and *Running it locally* (`npm start`, check tools, pretend Supabase) near the top; the rest of the upstream README stays.
+- [ ] Claude's live check: signed out on the new address at 1280×720 and 1024×640 (card centred, nothing overflows, manifest loads, no page errors); the old address redirects; `tools/` and `README.md` 404.
+- [ ] The user's real-account checks (see *Only the user can do*).
+
+Done when: live at the address and the user's checks pass. PR; merge.
+
+## Part 7: Bringing the old levels over
+
+**Who:** Opus. **Inherits:** Parts 1–6. Run when the user says the kid laptop is reachable (the user starting this part is the go-ahead).
+
+- [ ] `tools/import-levels.js` (dev dependencies `classic-level`, `snappyjs`), built from *Import*:
+	- `scan <User Data folder>...` walks every profile's `Local Storage/leveldb`, copies it to a temp folder, reads live entries and leftovers (`.ldb` and `.log`), writes one dump per profile into `D:\3. Programming Celeste\loderunner-old-saves\` (same JSON shape as the existing dumps).
+	- `plan <dump>...` builds level lists per (source, origin): live list in `editInfo` order, then leftover levels not in it ("deleted earlier"); drops the unedited default level and exact duplicates; prints source, origin, player name, live / deleted counts, then the lists with a 28×16 text picture of each deleted level so the user can choose.
+	- `write --people <file> --map "<source>|<origin>=<display name>"... [--restore <level keys>] --token <file>` inserts through the temp function, appending after the account's existing levels, in list order; deleted-earlier levels go in thrown away unless named in `--restore`. Idempotent: an identical map by that author is "already there".
+- [ ] Sources: this computer (`%LOCALAPPDATA%\Google\Chrome\User Data`, `...\Microsoft\Edge\User Data`), `\\CELESTE-DESKTOP\Users\celes\AppData\Local\{Google\Chrome,Microsoft\Edge}\User Data`, `\\CELESTE-DESKTOP\Users\Celeste\...`, and the kid laptop's users (path from the user, e.g. `\\KID-LAPTOP\C$\Users\<name>\AppData\Local\...`). Also feed in the 2026-12-19 dumps, in case leftovers have since been compacted away.
+- [ ] Temporary function `loderunner_import_level(token text, author uuid, author_name text, map text, thrown_away boolean) returns text` via `execute_sql` (not a migration), `security definer`, `set search_path = ''`, executable by `anon` only, token checked against a SHA-256 written into the function, `author` must be in `family_member`. Created just before `write`, dropped right after; confirm gone. Token only in the scratchpad.
+- [ ] Dry run → the user maps sources to accounts and picks deleted levels to restore → `write` → second run adds nothing. `family_member` names fetched with the connector into the scratchpad as the `--people` file.
+- [ ] Docs: `docs/ARCHITECTURE.md` updated for every file this plan added; `README.md` *Running it locally* names the import tool in one line.
+
+Done when: every old level is in the database under the right account. PR; merge. Then finish the plan (see *How to run*).
+
+## Open question
+
+- 22. People's level lists have no Challenge mode today (only Edit and Play), and high scores are only kept in Challenge. Add Challenge to people's lists so each kid's list gets a family top 10? (Claude's rec: yes.) Until answered, Parts 1–3 are unaffected.
+
+## Only the user can do
+
+- Make the kid laptop's `C:\Users` reachable (admin share or a share of its user folders) for Part 7. Sooner is safer: until it's scanned, deleted levels there can vanish when Chrome tidies its files. Ask Claude for a `scan` whenever it's reachable, even before Part 7.
+- Real-account checks on the live site (Part 6): sign-in carries over from another `claudiu.win` game; make, play and copy a level; a high score shows your name; progress follows you to another computer; the blocked test account lands on the blocked page; install as an app from Edge.
+- Map old sources to accounts and pick deleted levels to restore (Part 7).
+
+## Traps
+
+- `master` is live on Celeste's site from Part 2 on (per-site sign-in on `*.netlify.app`; expected).
+- Never read, write or delete the old unprefixed `loderunner_*` keys; the import reads them from disk.
+- Only `cloud-client.mjs` may import from esm.sh.
+- Generated or server-set columns (`author_id`, `updated_at`, `deleted_at`) can't be written: inserts and updates send only granted columns.
+- The domain cookie works only on `*.claudiu.win`; localhost and deploy previews sign in per site.
+- `supabase/migrations/` isn't the whole schema: family tables belong to `personal-admin-panel`.
+- Nothing uses the project's secret key.
+- The leveldb dumps hold only Lode Runner keys. Never copy a whole browser profile into the repo (it holds other sites' data).
+- Canvas UI: the game scales its canvas to the window; test overlays at both sizes.
+
+## How to run
+
+- One part per session, in order. Tick boxes as you go and update **Status** when a part starts and ends, so a usage limit loses nothing.
+- Follow `CLAUDE.md` (from Part 1): branch `web-<n>` → PR → `npm test` and Tests check green → merge commit, without asking.
+- Delegate only where marked; verify delegated work cheaply (run the tests, spot-check).
+- Stop at the end of the part.
+- After Part 7: `**Done <date>.**` at the top, move to `docs/plans/completed-plans/`, delete its TODO.md item, in the last PR.
