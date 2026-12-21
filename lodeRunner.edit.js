@@ -676,10 +676,22 @@ function drawSaveButton()
 		saving = 1;
 		gamePause();
 		stopEditTicker();
-		saveEditLevel().then(function () {
+		trySave(false);
+	}
+
+	function trySave(overwrite)
+	{
+		saveEditLevel(overwrite).then(function () {
 			saving = 0;
 			yesNoDialog(["Save Successful", "Play It ?"], yesBitmap, noBitmap, mainStage, tileScale, playConfirm);
-		}, function () {
+		}, function (e) {
+			if(e && e.conflict) { //changed on another computer (lodeRunner.levels.js asks)
+				askSaveConflict(function (choice) {
+					if(choice == "new") testLevelInfo.level = editLevels + 1;
+					trySave(choice == "over");
+				});
+				return;
+			}
 			saving = 0;
 			testLevelInfo.modified = 1; //nothing is lost: it is still the editor's level
 			setTestLevel(testLevelInfo);
@@ -801,8 +813,8 @@ function delUserLevelScore(level)
 }
 
 //Resolves once the database has it (lodeRunner.storage.js changes the list at once,
-//and puts it back if the save fails)
-function saveEditLevel()
+//and puts it back if the save fails). `overwrite`: save over a level changed elsewhere.
+function saveEditLevel(overwrite)
 {
 	var saved;
 	map2LevelData();
@@ -810,7 +822,7 @@ function saveEditLevel()
 		testLevelInfo.level = editLevels + 1;
 		saved = addEditLevel(testLevelInfo.levelMap, testLevelInfo.fromLevelId);
 	} else {
-		saved = setEditLevel(testLevelInfo.level, testLevelInfo.levelMap);
+		saved = setEditLevel(testLevelInfo.level, testLevelInfo.levelMap, overwrite);
 	}
 	clearUserLevelScore(); //clear score
 	testLevelInfo.modified = 0;

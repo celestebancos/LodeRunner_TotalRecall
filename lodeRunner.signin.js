@@ -54,6 +54,7 @@ function afterSignIn(me)
 			return LR.Cloud.levels();
 		}).then(function (rows) {
 			loadLevelLists(me, rows);
+			readLevelLink(); //?level= (lodeRunner.levels.js)
 			// (5) the game
 			letPlay(me);
 			init();
@@ -63,12 +64,13 @@ function afterSignIn(me)
 	});
 }
 
-/** A few words over the game for a moment: a save that didn't work. */
+/** A few words over the game for a moment: a save that didn't work; kind 'ok': good news. */
 var noteTimer = null;
-function showNote(text)
+function showNote(text, kind)
 {
 	var note = whoEl('note');
 	note.textContent = text;
+	note.dataset.kind = kind || '';
 	note.classList.remove('hidden');
 	clearTimeout(noteTimer);
 	noteTimer = setTimeout(function () { note.classList.add('hidden'); }, 6000);
@@ -135,6 +137,12 @@ function wireSignIn()
 	document.addEventListener('click', function (e) {
 		if (!menu.contains(e.target)) menu.classList.add('hidden');
 	});
+	whoEl('me-thrown').onclick = function () {
+		menu.classList.add('hidden');
+		openThrownAway(); //lodeRunner.levels.js
+	};
+	whoEl('thrown-close').onclick = closeThrownAway;
+	whoEl('thrown').onclick = function (e) { if (e.target === this) closeThrownAway(); };
 	whoEl('me-out').onclick = function () {
 		var btn = whoEl('me-out');
 		btn.disabled = true;

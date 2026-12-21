@@ -148,6 +148,68 @@ test('a child can’t change somebody else’s level', async () => {
   assert.strictEqual(row(cloud, bens).deleted_at, null);
 });
 
+test('a level changed on another computer isn’t saved over without asking', async () => {
+  const cloud = makeFakeCloud({ users: PEOPLE });
+  await put(cloud, 'ada', 1, A);
+  const here = await game(cloud, 'ada'), there = await game(cloud, 'ada');
+  cloud.clock.advance(1000);
+  await there.setEditLevel(1, B);
+  cloud.clock.advance(1000);
+  const e = await here.setEditLevel(1, C).then(() => null, (err) => err);
+  assert.ok(e && e.conflict, 'rejects as a conflict');
+  assert.strictEqual(cloud.tables.loderunner_level[0].map, B);
+  assert.deepStrictEqual(plain(here.editLevelData), [A], 'the old map is back');
+
+  cloud.clock.advance(1000);
+  await here.setEditLevel(1, C, true);
+  assert.strictEqual(cloud.tables.loderunner_level[0].map, C, 'saved over it anyway');
+  cloud.clock.advance(1000);
+  await here.setEditLevel(1, D);
+  assert.strictEqual(cloud.tables.loderunner_level[0].map, D, 'and the next save is no conflict');
+  await assert.rejects(there.setEditLevel(1, A), (err) => err.conflict);
+});
+
+test('levels by id: where a copy came from, a list’s ids', async () => {
+  const cloud = makeFakeCloud({ users: PEOPLE });
+  await put(cloud, 'ben', 1, A);
+  const bens = await put(cloud, 'ben', 4, B);
+  const g = await game(cloud, 'ada');
+  await g.addEditLevel(C, bens);
+  assert.deepStrictEqual(plain(g.findLevel(bens)), { playData: 1001, level: 2, author: 'Bartholomew Benjamin' });
+  assert.deepStrictEqual(plain(g.findLevel(g.editLevelRefs[0].id)), { playData: 999, level: 1, author: 'Ada' });
+  assert.strictEqual(g.findLevel('00000000-0000-4000-9000-0000000000ff'), null);
+  assert.strictEqual(g.copiedFromText(bens), 'Copied from Bartholomew Benjamin\'s level 2');
+  assert.strictEqual(g.levelRefsFor(g.editLevelData), g.editLevelRefs);
+  assert.strictEqual(g.levelRefsFor(g.personList(1001).maps), g.personList(1001).levels);
+  assert.strictEqual(g.levelRefsFor([A]), null);
+
+  const client = cloud.makeClient();
+  await client.auth.signInWithPassword({ email: id('ben') });
+  await client.rpc('loderunner_throw_away', { level: bens });
+  assert.strictEqual((await game(cloud, 'ada')).copiedFromText(bens), 'Copied from a level that\'s gone');
+});
+
+test('thrown away: yours (a parent: everybody’s), and restored at the end of the list', async () => {
+  const cloud = makeFakeCloud({ users: PEOPLE });
+  const adas = await put(cloud, 'ada', 1, A);
+  await put(cloud, 'ada', 2, B);
+  const bens = await put(cloud, 'ben', 1, C);
+  const ada = await game(cloud, 'ada');
+  ada.delEditLevel(1);
+  await ada.levelWrite;
+  await (await game(cloud, 'ben')).LR.Cloud.throwAway(bens);
+
+  const mine = await ada.LR.Cloud.thrownAway();
+  assert.deepStrictEqual(plain(mine.map((l) => [l.id, l.map, !!l.thrownAt])), [[adas, A, true]]);
+  const mums = await (await game(cloud, 'mum')).LR.Cloud.thrownAway();
+  assert.deepStrictEqual(plain(mums.map((l) => l.author)), ['Ada', 'Bartholomew Benjamin']);
+  await assert.rejects(ada.LR.Cloud.restoreLevel(bens), 'not a child’s to restore');
+
+  await ada.LR.Cloud.restoreLevel(adas);
+  assert.deepStrictEqual(plain((await game(cloud, 'ada')).editLevelData), [B, A]);
+  assert.deepStrictEqual(await ada.LR.Cloud.thrownAway(), []);
+});
+
 (async () => {
   let failed = 0;
   for (const t of tests) {

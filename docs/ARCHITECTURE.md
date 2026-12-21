@@ -12,19 +12,20 @@
 - Moving to the web with family sign-in and Supabase storage: `docs/plans/WEB_PLAN.md`.
 
 ## Files
-- `index.html`: page shell, one `<canvas id="canvas">`, ordered script tags, sign-in card `#who` and name `#me` (HTML + inline CSS).
-- `cloud.js`: `LR.Cloud`: `attach`, `failed`, `ready`, `me`, `current`, `signIn`, `signOut`, `onChange`, `watchAccess` (game `loderunner`), `hasAccess`; levels: `levels`, `addLevel`, `saveLevel`, `throwAway`; `hiScores`, `addHiScore`; sync row: `loadSave`, `pushSave`. Port of Mazeworks' `js/cloud.js`.
+- `index.html`: page shell, one `<canvas id="canvas">`, ordered script tags, sign-in card `#who`, name `#me` and its menu, `#note`, dialogs `#conflict` / `#thrown` (HTML + inline CSS).
+- `cloud.js`: `LR.Cloud`: `attach`, `failed`, `ready`, `me`, `current`, `signIn`, `signOut`, `onChange`, `watchAccess` (game `loderunner`), `hasAccess`; levels: `levels`, `addLevel`, `saveLevel` (with `updatedAt`: rejects `conflict` if changed since), `throwAway`, `thrownAway`, `restoreLevel`; `hiScores`, `addHiScore`; sync row: `loadSave`, `pushSave`. Port of Mazeworks' `js/cloud.js`.
 - `cloud-client.mjs`: makes the Supabase client (esm.sh, shared `claudiu.win` cookie) and hands it to `LR.Cloud.attach`.
 - `lodeRunner.signin.js`: `boot()`, `findOutWho`, `afterSignIn`, the card's faces (`wait` / `form` / `offline`), the name (bottom left, in the `NAME_BAR_Y` strip below the canvas) and its Sign out menu, `showNote` (`#note`: a save that didn't work).
+- `lodeRunner.levels.js`: HTML extras around levels: `?level=<id>` (`readLevelLink` in `afterSignIn`, `openLevelLink` in `selectGame`), `copyLevelLink` (the select dialog's link icon), `askSaveConflict` (`#conflict`, from the editor's SAVE), the Thrown away dialog (`#thrown`, from the name menu; Restore, then a page reload on close), `mapPicture`; `holdKeys` keeps keys from the game while a dialog is up.
 - `lodeRunner.main.js`: `initScreen()` (canvas only), `init()` (the game, after sign-in), game loop/tick, level start/finish/die, speed, play modes, canvas scaling.
-- `lodeRunner.storage.js`: localStorage read/write for progress, modern/classic info, base64 helpers; the level lists (see *Big picture*).
+- `lodeRunner.storage.js`: localStorage read/write for progress, modern/classic info, base64 helpers; the level lists (see *Big picture*); by id: `findLevel`, `levelRefsFor(maps)`, `copiedFromText`.
 - `lodeRunner.def.js`: constants (VERSION, AI_VERSION, tile/screen sizes, menu icon positions).
 - `lodeRunner.runner.js`: runner movement, digging, gold pickup, collision.
 - `lodeRunner.guard.js`: guard AI, movement, falling/trapped, redhat gold carrying.
 - `lodeRunner.key.js`: keyboard handling (game, shift/ctrl, debug keys, repeat action).
 - `lodeRunner.gamepad.js`: gamepad polling and mapping to key actions.
 - `lodeRunner.edit.js`: level editor (tile palette, test play, custom level save/import/export).
-- `lodeRunner.menu.js`: main menu, dialogs, level selection, help menus, key handler save/restore. Version menu = built-ins, your list, others' lists (`menuIdToPlayData` / `playData2GameVersionMenuId`); `menuDialog` shrinks items to fit a long list.
+- `lodeRunner.menu.js`: main menu, dialogs, level selection, help menus, key handler save/restore. Version menu = built-ins, your list, others' lists (`menuIdToPlayData` / `playData2GameVersionMenuId`); `menuDialog` shrinks items to fit a long list. `selectDialog` on a person's list: a "Copied from …" line above a copied level, a link icon (top left, on hover).
 - `lodeRunner.iconClass.js`: clickable canvas icon classes (menu, select, demo, share, link, sound, repeat, info).
 - `lodeRunner.info.js`: per-version info/help text and play-mode descriptions.
 - `lodeRunner.hiscore.js`: family high scores (`loderunner_hiscore`, board `v<playData>` / `u:<author id>`, `hiScoreBoard`), `showScoreTable` (loads the top 10, adds a qualifying score under the signed-in name, no name entry).
@@ -50,7 +51,7 @@
 	- `tools/headless.js`: `open({ intercept })`: headless Chrome over CDP, serving the repo on a free port.
 	- `tools/check-sign-in.js`: browser check of sign-in (not in `npm test`; needs Chrome and esm.sh): `node tools/check-sign-in.js [shots folder]`.
 	- `tools/test-levels.js`: level lists in `lodeRunner.storage.js` + `cloud.js` in a `vm` context against the fake cloud (in `npm test`).
-	- `tools/check-levels.js`: browser check of levels (make, see as somebody else, play, version menu fit); like `check-sign-in.js`.
+	- `tools/check-levels.js`: browser check of levels (make, see as somebody else, play, version menu fit, `?level=` link, copy link, copied-from line, save conflict, Thrown away / restore); like `check-sign-in.js`.
 	- `tools/vm-game.js`: `game(cloud, who, { storage, files, stubs, sync })`: the storage code in a `vm` context, signed in as afterSignIn does; `makeStorage()` (one per "computer"). Used by the `test-*` files below and `test-levels.js`.
 	- `tools/test-sync.js`, `tools/test-hiscore.js`: sync between two computers; high score boards and the score table (in `npm test`).
 	- `tools/check-scores.js`: browser check of sync and a score landing on its board; like `check-sign-in.js`.
