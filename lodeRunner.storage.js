@@ -350,6 +350,33 @@ function loadLevelLists(me, rows)
 	});
 }
 
+//The levels (refs, with ids) beside a list of maps the game shows: yours, somebody
+//else's, or null for a built-in version.
+function levelRefsFor(maps)
+{
+	if(maps === editLevelData) return editLevelRefs;
+	for(var i = 0; i < personLists.length; i++) if(personLists[i].maps === maps) return personLists[i].levels;
+	return null;
+}
+
+//A live level by id: { playData, level (1-based), author }, or null.
+function findLevel(id)
+{
+	var at = levelIndexById(editLevelRefs, id);
+	if(at >= 0) return { playData: PLAY_DATA_USERDEF, level: at + 1, author: levelAuthorName };
+	for(var i = 0; i < personLists.length; i++) {
+		at = levelIndexById(personLists[i].levels, id);
+		if(at >= 0) return { playData: personLists[i].playData, level: at + 1, author: personLists[i].author };
+	}
+	return null;
+}
+
+function copiedFromText(id)
+{
+	var from = findLevel(id);
+	return from ? "Copied from " + from.author + "'s level " + from.level : "Copied from a level that's gone";
+}
+
 function levelWriteFailed(text)
 {
 	if(typeof showNote == 'function') showNote(text);
@@ -408,14 +435,15 @@ function addEditLevel(levelMap, copiedFrom)
 }
 
 //A new map for your level `level` (1-based). Resolves once saved; if it can't be,
-//the old map is put back and it rejects.
-function setEditLevel(level, levelMap)
+//the old map is put back and it rejects. A level changed on another computer since
+//it was loaded or last saved here rejects with `conflict` set, unless `overwrite`.
+function setEditLevel(level, levelMap, overwrite)
 {
 	var ref = editLevelRefs[level-1], oldMap = editLevelData[level-1];
 	if(!ref || !ref.id) return Promise.reject(new Error("That level isn’t saved yet."));
 
 	editLevelData[level-1] = levelMap;
-	var saving = LR.Cloud.saveLevel(ref.id, levelMap).then(function (row) {
+	var saving = LR.Cloud.saveLevel(ref.id, levelMap, overwrite ? null : ref.updatedAt).then(function (row) {
 		ref.updatedAt = row.updatedAt;
 	}, function (e) {
 		var i = editLevelRefs.indexOf(ref);

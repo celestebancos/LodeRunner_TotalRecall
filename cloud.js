@@ -271,13 +271,23 @@
     }).then(function (r) { return levelRow(answer(r)); });
   }
 
-  /** A new map for one of your levels. */
-  function saveLevel(id, map) {
+  /**
+   * A new map for one of your levels. With `updatedAt` (the row as you last
+   * saw it), a row changed since then is left alone and it rejects with
+   * `conflict` set.
+   */
+  function saveLevel(id, map, updatedAt) {
     return ready().then(function (c) {
-      return c.from('loderunner_level').update({ map: map }).eq('id', id).select(LEVEL_COLUMNS);
+      var q = c.from('loderunner_level').update({ map: map }).eq('id', id);
+      if (updatedAt) q = q.eq('updated_at', updatedAt);
+      return q.select(LEVEL_COLUMNS);
     }).then(function (r) {
       var rows = answer(r);
-      if (!rows.length) throw new Error('That level isn’t yours to change, or is gone.');
+      if (!rows.length) {
+        var e = new Error('That level was changed somewhere else, isn’t yours, or is gone.');
+        e.conflict = !!updatedAt;
+        throw e;
+      }
       return levelRow(rows[0]);
     });
   }
@@ -286,6 +296,30 @@
   function throwAway(id) {
     return ready().then(function (c) {
       return c.rpc('loderunner_throw_away', { level: id });
+    }).then(answer);
+  }
+
+  /**
+   * The thrown away levels you may see (your own; a parent everybody's), by
+   * author, latest thrown first; each a level row plus `thrownAt`.
+   */
+  function thrownAway() {
+    return ready().then(function (c) {
+      return c.from('loderunner_level').select(LEVEL_COLUMNS + ', deleted_at').not('deleted_at', 'is', null)
+        .order('author_name').order('deleted_at', { ascending: false });
+    }).then(function (r) {
+      return answer(r).map(function (row) {
+        var l = levelRow(row);
+        l.thrownAt = row.deleted_at;
+        return l;
+      });
+    });
+  }
+
+  /** Back from the pile, at the end of its author's list. */
+  function restoreLevel(id) {
+    return ready().then(function (c) {
+      return c.rpc('loderunner_restore', { level: id });
     }).then(answer);
   }
 
@@ -339,6 +373,7 @@
     me: me, current: current, signIn: signIn, signOut: signOut, onChange: onChange,
     hasAccess: hasAccess, watchAccess: watchAccess,
     levels: levels, addLevel: addLevel, saveLevel: saveLevel, throwAway: throwAway,
+    thrownAway: thrownAway, restoreLevel: restoreLevel,
     hiScores: hiScores, addHiScore: addHiScore, loadSave: loadSave, pushSave: pushSave,
     _reset: forget          // for the tests, which change who is signed in by hand
   };

@@ -407,7 +407,8 @@ function selectDialog(_titleName, _checkBitmap, _levelData, _activeLevel, _scree
 
 	var activeState = 0; //for edit mode only (1: active level shift, -1: active level deleted)
 	var levelDeleted = 0; //for edit mode only
-	
+	var levelRefs = levelRefsFor(_levelData); //the levels' ids, for a person's list (yours too)
+
 	init();
 	function init()
 	{
@@ -914,13 +915,17 @@ function selectDialog(_titleName, _checkBitmap, _levelData, _activeLevel, _scree
 			case PLAY_DEMO:
 				setDemoLevelInfo(selectMap, level);	
 				break;
-			default:		
+			default:
 				setLevelInfo(selectMap, level);
-				break;	
+				break;
 			}
-			
+			if(playMode != PLAY_DEMO && levelRefs) {
+				setCopiedFromInfo(selectMap, level);
+				selectMap.linkIcon = new linkIcon(selectMap);
+			}
+
 			return selectMap;
-		}	
+		}
 		
 		function level2Bitmap(levelMap)
 		{
@@ -1023,6 +1028,60 @@ function selectDialog(_titleName, _checkBitmap, _levelData, _activeLevel, _scree
 			}
 		}
 		
+		//"Copied from Ada's level 3", above the map at the right
+		function setCopiedFromInfo(selectObj, level)
+		{
+			var ref = levelRefs[level-1];
+			if(!ref || !ref.copiedFrom) return;
+
+			var size = Math.max(11, 15 * _scale);
+			var text = new createjs.Text(copiedFromText(ref.copiedFrom), "bold " + size + "px Arial", "#333");
+			text.textAlign = "right";
+			text.maxWidth = SELECT_SIZE_X - SELECT_TEXT_SIZE * 2.2; //clear of the level number
+			text.x = SELECT_SIZE_X;
+			text.y = -SELECT_TEXT_SIZE*4/3 + (SELECT_TEXT_SIZE - size) * 0.8;
+			text.name = "copiedFrom";
+			selectObj.addChild(text);
+		}
+
+		//top left of a level's map, shown while the mouse is over it: copies a link to the level
+		function linkIcon(selectObj)
+		{
+			var size = 15*_scale+3;
+			var cycle = new createjs.Shape(), links = new createjs.Shape();
+			var icon = new createjs.Container();
+
+			icon.addChild(cycle, links);
+			icon.x = icon.y = size * 1.5;
+			icon.name = "linkIcon";
+			links.graphics.setStrokeStyle(Math.max(1.5, size/6)).beginStroke("white")
+				.drawRoundRect(-size*0.8, -size*0.22, size*0.95, size*0.44, size*0.22)
+				.drawRoundRect(-size*0.15, -size*0.22, size*0.95, size*0.44, size*0.22);
+			links.rotation = -45;
+			draw(0);
+			selectObj.addChild(icon);
+
+			icon.on("mouseover", function () { over = 1; draw(2); canvas1.title = "Copy link"; });
+			icon.on("mouseout", function () { over = 0; draw(1); canvas1.title = ""; });
+			icon.on("click", function () {
+				closeClicked = 1; //not a click on the level itself
+				var ref = levelRefs[selectObj.myLevel-1];
+				if(ref && ref.id) copyLevelLink(ref.id);
+			});
+
+			var over = 0;
+			this.selectOver = function () { if(!over) draw(1); };
+			this.selectOut = function () { over = 0; draw(0); };
+
+			function draw(state) //0: hidden, 1: shown, 2: mouse on it
+			{
+				cycle.graphics.clear().setStrokeStyle(2).beginStroke("white")
+					.beginFill(state == 2 ? "#1e7fd0" : "#555").dc(0, 0, size*7/6);
+				cycle.alpha = state == 0 ? 0 : (state == 2 ? 1 : 0.85);
+				links.alpha = state == 0 ? 0 : 1;
+			}
+		}
+
 		function selectClick(evt)
 		{
 			debug("selectClick(0) x=" + evt.stageX + ", y=" + evt.stageY + "(" +  Math.abs(firstPressMoveY-evt.stageY) +")"); 
@@ -1052,9 +1111,10 @@ function selectDialog(_titleName, _checkBitmap, _levelData, _activeLevel, _scree
 			var border = this.getChildAt(0);
 	
 			if(playMode == PLAY_EDIT && editLevelData == _levelData) { //del box only for "custom levels", NOT for "LOAD"
-				delSelectObj[this.myId].selectOver();	
+				delSelectObj[this.myId].selectOver();
 			}
-			
+			if(this.linkIcon) this.linkIcon.selectOver();
+
 			border.alpha = 1;
 			dialogStage.cursor = 'pointer';
 			dialogStage.update();
@@ -1068,7 +1128,8 @@ function selectDialog(_titleName, _checkBitmap, _levelData, _activeLevel, _scree
 				if(this.myId < delSelectObj.length)	delSelectObj[this.myId].selectOut();	
 				////else debug("mouse out: select deleted");
 			}
-			
+			if(this.linkIcon) this.linkIcon.selectOut();
+
 			border.alpha = 0;
 			dialogStage.cursor =  "url('cursor/openhand.cur'), auto";
 			dialogStage.update();

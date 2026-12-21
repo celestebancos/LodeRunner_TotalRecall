@@ -57,11 +57,33 @@
 	#me-btn { max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 	          padding:2px 8px !important; background:transparent !important; color:#ddd !important; }
 	#me-btn:hover { color:#ffcc00 !important; }
-	#me-menu { margin-bottom:2px; padding:6px; background:#120018; border:2px solid #d6a400; border-radius:4px; }
+	#me-menu { margin-bottom:2px; padding:6px; background:#120018; border:2px solid #d6a400; border-radius:4px;
+	           display:flex; flex-direction:column; gap:6px; }
+	/* Dialogs (lodeRunner.levels.js): a save conflict, Thrown away */
+	.lr-dialog { position:fixed; inset:0; z-index:95; display:flex; align-items:center; justify-content:center;
+	             background:rgba(10,0,20,0.75); font:15px/1.35 Verdana, sans-serif; color:#eee; }
+	.lr-box { box-sizing:border-box; max-width:min(600px, 92vw); max-height:88vh; display:flex; flex-direction:column;
+	          padding:16px 20px; background:#120018; border:3px solid #d6a400; border-radius:6px; box-shadow:0 0 24px #000; }
+	.lr-box h2 { margin:0; font-size:20px; color:#ffcc00; letter-spacing:1px; }
+	.lr-box p { margin:10px 0 0; }
+	.lr-dialog button { font:inherit; font-weight:bold; cursor:pointer; color:#120018; background:#ffcc00;
+	                    border:0; border-radius:3px; padding:7px 14px; }
+	.lr-dialog button:disabled { opacity:0.6; cursor:default; }
+	.lr-buttons { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:16px; }
+	.lr-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:8px; }
+	#thrown-close { padding:2px 9px; background:#444; color:#eee; }
+	#thrown-list { overflow:auto; min-width:min(200px, 80vw); }
+	.thrown-author { margin:12px 0 6px; font-size:15px; color:#ffcc00; }
+	.thrown-grid { display:flex; flex-wrap:wrap; gap:14px; }
+	.thrown-item { display:flex; flex-direction:column; align-items:center; gap:5px; font-size:12px; color:#bbb; }
+	.thrown-item canvas { border:1px solid #555; }
+	.thrown-item button { padding:4px 12px; font-size:13px; }
+	.thrown-empty { color:#bbb; }
 	/* showNote(): a save that didn't work */
 	#note { position:fixed; left:50%; top:12px; transform:translateX(-50%); z-index:90; max-width:90vw;
 	        padding:8px 16px; font:15px Verdana, sans-serif; color:#fff; background:#7a0010;
 	        border:2px solid #ff7070; border-radius:4px; box-shadow:0 0 12px #000; pointer-events:none; }
+	#note[data-kind="ok"] { background:#0b4a1e; border-color:#4cd07a; }
 	</style>
 
 	<!-- What cloud-client.mjs imports (Mazeworks' pinned versions). -->
@@ -112,6 +134,7 @@
 	<script type="text/javascript" src="lodeRunner.main.js"></script>
 	<script type="text/javascript" src="lodeRunner.win.js"></script>
 	<script type="text/javascript" src="lodeRunner.signin.js"></script>
+	<script type="text/javascript" src="lodeRunner.levels.js"></script>
 </head>
 <body onload="boot();">
 <div class="canvas">
@@ -137,8 +160,26 @@
 </div>
 <div id="me" class="hidden">
 	<button id="me-btn" type="button"></button>
-	<div id="me-menu" class="hidden"><button id="me-out" type="button">Sign out</button></div>
+	<div id="me-menu" class="hidden">
+		<button id="me-thrown" type="button">Thrown away</button>
+		<button id="me-out" type="button">Sign out</button>
+	</div>
 </div>
 <div id="note" class="hidden" role="status"></div>
+<div id="conflict" class="lr-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="conflict-text">
+	<div class="lr-box">
+		<p id="conflict-text">This level was changed on another computer since you opened it.</p>
+		<div class="lr-buttons">
+			<button id="conflict-new" type="button">Save as a new level</button>
+			<button id="conflict-over" type="button">Save over it anyway</button>
+		</div>
+	</div>
+</div>
+<div id="thrown" class="lr-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="thrown-title">
+	<div class="lr-box">
+		<div class="lr-head"><h2 id="thrown-title">Thrown away</h2><button id="thrown-close" type="button" aria-label="Close">✕</button></div>
+		<div id="thrown-list"></div>
+	</div>
+</div>
 </body>	
 </html>

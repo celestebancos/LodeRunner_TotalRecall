@@ -1,6 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 4 done (PR #6). Next: Part 5.
+**Status:** Part 5 done (PR #7). Next: Part 6.
 (Each part updates this line when it starts and when it ends.)
 
 ## Goal
@@ -221,13 +221,19 @@ Done when: scores are family-wide and progress follows the account. PR; merge.
 
 **Who:** Opus; screenshot review by a Sonnet subagent. **Inherits:** Parts 1–4.
 
-- [ ] `?level=<uuid>`: after sign-in, open that list's Play Mode at that level (own → `PLAY_DATA_USERDEF`). Not found or thrown away → normal start with a short message. A "Copy link" button for the level shown in `selectDialog` (Opus picks the spot; check both sizes). Copying shows "Link copied".
-- [ ] Copied-from line: where `selectDialog` shows a level's info (`setLevelInfo`), levels with `copiedFrom` show "Copied from <author>'s level <n>" (`<n>` = the source's 1-based place in its author's current live list, not its `position` value; "Copied from a level that's gone" when not visible).
-- [ ] Save conflict: `setEditLevel`'s update sends `.eq('updated_at', ref.updatedAt)`; zero rows → HTML dialog "This level was changed on another computer since you opened it." with **Save as a new level** / **Save over it anyway**. Refresh `updatedAt` after every save.
-- [ ] Thrown away dialog (HTML), from the name menu: your thrown-away levels, and for parents everyone's grouped by author, each as a small map picture (draw the 448 chars onto a 28×16-cell canvas with flat tile colours), with Restore (`loderunner_restore`, then reload the lists).
-- [ ] Extend `tools/check-levels.js`: link opens the level; conflict dialog shows when the row changed underneath; restore brings a level back at the end of its list.
+- [x] `?level=<uuid>`: after sign-in, open that list's Play Mode at that level (own → `PLAY_DATA_USERDEF`). Not found or thrown away → normal start with a short message. A "Copy link" button for the level shown in `selectDialog` (Opus picks the spot; check both sizes). Copying shows "Link copied".
+	- As built: new `lodeRunner.levels.js`. `readLevelLink` (after `loadLevelLists`) finds the level (`findLevel` in `lodeRunner.storage.js`) and takes `level` off the address; the start after the cover page (`selectGame` → `openLevelLink`) opens it, so sound still starts on a key press. The link is a round chain icon at a level's top left in `selectDialog`, shown on hover like the editor's delete cross, for your list and people's lists in every mode but demo. `showNote(text, 'ok')` is the green note.
+- [x] Copied-from line: where `selectDialog` shows a level's info (`setLevelInfo`), levels with `copiedFrom` show "Copied from <author>'s level <n>" (`<n>` = the source's 1-based place in its author's current live list, not its `position` value; "Copied from a level that's gone" when not visible).
+	- As built: above the map, right of the level number (`setCopiedFromInfo`, also in edit mode); `levelRefsFor(maps)` finds a dialog's levels. Sonnet's review: first version too small; now bold, 15 px × scale (11 px at least).
+- [x] Save conflict: `setEditLevel`'s update sends `.eq('updated_at', ref.updatedAt)`; zero rows → HTML dialog "This level was changed on another computer since you opened it." with **Save as a new level** / **Save over it anyway**. Refresh `updatedAt` after every save.
+	- As built: `LR.Cloud.saveLevel(id, map, updatedAt)` rejects with `conflict`; `setEditLevel(level, map, overwrite)`; the editor's `trySave` asks (`askSaveConflict`, `#conflict`). A level thrown away elsewhere also reads as a conflict (Save as a new level is then the way).
+- [x] Thrown away dialog (HTML), from the name menu: your thrown-away levels, and for parents everyone's grouped by author, each as a small map picture (draw the 448 chars onto a 28×16-cell canvas with flat tile colours), with Restore (`loderunner_restore`, then reload the lists).
+	- As built: `#thrown`, `LR.Cloud.thrownAway` / `restoreLevel`. "Reload the lists" = closing the dialog after a restore reloads the page (after saving the editor's level and pushing the sync row): the lists' `playData` numbers and menus are built once per load. Opening it pauses a running game; Escape or a click outside closes it. While a dialog is up, a capture listener keeps keys from the game (`holdKeys`).
+- [x] Extend `tools/check-levels.js`: link opens the level; conflict dialog shows when the row changed underneath; restore brings a level back at the end of its list.
+	- As built: also a bad link, copy link (clipboard stubbed), the copied-from line and the icon placed on the level at both sizes, both conflict answers, a parent's view, Escape. `tools/test-levels.js` covers the conflict, `findLevel` / `copiedFromText`, thrown away and restore against the fake cloud.
 
 Done when: all three extras work in the headless checks. PR; merge.
+- As built: done (PR #7).
 
 ## Part 6: Going live
 

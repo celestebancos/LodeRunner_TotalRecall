@@ -285,6 +285,7 @@ function getLastPlayInfo()
 function selectGame(showDataMsg)
 {
 	getLastPlayInfo();
+	openLevelLink(); //?level= (lodeRunner.levels.js)
 	playData2GameVersionMenuId();
 	document.onkeydown = handleKeyDown;
 	document.onkeyup = handleKeyUp;
