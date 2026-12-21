@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "http-server -c-1 -p 8081",
-    "test": "node tools/test-migration.js"
+    "test": "node tools/test-migration.js && node tools/test-fake-cloud.js"
   },
   "repository": {
     "type": "git",

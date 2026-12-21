@@ -26,7 +26,51 @@
 	
 	<link href="lodeRunner.ico"  rel="shortcut icon" >
 	
-	<style>#canvas { position:absolute; left:0; top:0; }</style>
+	<style>
+	#canvas { position:absolute; left:0; top:0; }
+	.hidden { display:none !important; }
+	/* Sign-in card (lodeRunner.signin.js) */
+	#who { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+	       background:rgba(10,0,20,0.85); font:16px/1.3 Verdana, sans-serif; color:#eee; }
+	#who .who-card { width:min(320px, 88vw); padding:20px 24px; background:#120018; border:3px solid #d6a400;
+	                 border-radius:6px; box-shadow:0 0 24px #000; text-align:center; }
+	#who h1 { margin:0 0 14px; font-size:24px; letter-spacing:2px; color:#ffcc00; text-transform:uppercase; }
+	#who .who-face { display:none; }
+	#who[data-face="wait"] [data-for="wait"], #who[data-face="form"] [data-for="form"],
+	#who[data-face="offline"] [data-for="offline"] { display:block; }
+	#who label { display:block; text-align:left; margin:8px 0 3px; font-size:13px; color:#ccc; }
+	#who input { box-sizing:border-box; width:100%; padding:7px 8px; font:inherit; color:#fff;
+	             background:#000; border:1px solid #777; border-radius:3px; }
+	#who input:focus { outline:2px solid #ffcc00; border-color:#ffcc00; }
+	#who button, #me button { font:inherit; cursor:pointer; color:#120018; background:#ffcc00;
+	                          border:0; border-radius:3px; padding:8px 18px; }
+	#who button { margin-top:16px; font-weight:bold; }
+	#who button:disabled { opacity:0.6; cursor:default; }
+	#who-wrong { margin:10px 0 0; color:#ff7070; font-size:14px; }
+	#who .who-spinner { width:28px; height:28px; margin:10px auto; border:4px solid #444; border-top-color:#ffcc00;
+	                    border-radius:50%; animation:who-spin 0.8s linear infinite; }
+	@keyframes who-spin { to { transform:rotate(360deg); } }
+	/* The signed-in name, bottom left, in the NAME_BAR_Y strip below the canvas
+	   (the theme colour picker has the top left corner, the icons the right edge) */
+	#me { position:fixed; left:6px; bottom:2px; z-index:50; font:13px Verdana, sans-serif;
+	      display:flex; flex-direction:column-reverse; align-items:flex-start; }
+	#me-btn { max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+	          padding:2px 8px !important; background:transparent !important; color:#ddd !important; }
+	#me-btn:hover { color:#ffcc00 !important; }
+	#me-menu { margin-bottom:2px; padding:6px; background:#120018; border:2px solid #d6a400; border-radius:4px; }
+	</style>
+
+	<!-- What cloud-client.mjs imports (Mazeworks' pinned versions). -->
+	<script type="importmap">
+	{
+	  "imports": {
+	    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3",
+	    "@supabase/ssr": "https://esm.sh/@supabase/ssr@0.12.7?external=@supabase/supabase-js"
+	  }
+	}
+	</script>
+	<script type="text/javascript" src="cloud.js"></script>
+	<script type="module" async src="cloud-client.mjs" onerror="window.lrCloudFailed = true; window.dispatchEvent(new Event('lr-cloud-failed'))"></script>
 
 	<script type="text/javascript" src="lodeRunner.wData.js"></script>
 
@@ -63,10 +107,33 @@
 	<script type="text/javascript" src="lodeRunner.gamepad.js"></script>
 	<script type="text/javascript" src="lodeRunner.main.js"></script>
 	<script type="text/javascript" src="lodeRunner.win.js"></script>
+	<script type="text/javascript" src="lodeRunner.signin.js"></script>
 </head>
-<body onload="init();">	
+<body onload="boot();">
 <div class="canvas">
 	<canvas id="canvas" width="960" height="400"></canvas>
+</div>
+<div id="who" data-face="wait">
+	<div class="who-card">
+		<h1>Lode Runner</h1>
+		<div class="who-face" data-for="wait"><div class="who-spinner"></div></div>
+		<form class="who-face" data-for="form" id="who-form">
+			<label for="who-email">Email</label>
+			<input id="who-email" type="email" spellcheck="false" autocomplete="username" required>
+			<label for="who-pw">Password</label>
+			<input id="who-pw" type="password" autocomplete="current-password" required>
+			<p id="who-wrong" class="hidden"></p>
+			<button id="who-in">Sign in</button>
+		</form>
+		<div class="who-face" data-for="offline">
+			<p>Can’t reach the internet.</p>
+			<button id="who-again" type="button">Try again</button>
+		</div>
+	</div>
+</div>
+<div id="me" class="hidden">
+	<button id="me-btn" type="button"></button>
+	<div id="me-menu" class="hidden"><button id="me-out" type="button">Sign out</button></div>
 </div>
 </body>	
 </html>

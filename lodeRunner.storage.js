@@ -128,7 +128,7 @@ function getModernInfo()
 			levelData = editLevelData;
 		} else { //no any user created level !
 			playData = 1;
-			playData2MainMenuId();
+			playData2GameVersionMenuId();
 			infoJSON = getStorage(STORAGE_MODERN_INFO+1); 
 			levelData = getPlayVerData(playData);
 		}
@@ -605,26 +605,35 @@ function genUserLevel(levels)
 
 //=======================================
 // BEGIN for set|get|clear localstorage
+// Every key is kept per account: "<userId>:<key>". With nobody signed in
+// (no prefix) nothing is read or written. Old unprefixed keys are never touched.
 //=======================================
-function setStorage(key, value) 
+var storagePrefix = null;
+
+function setStoragePrefix(userId)
 {
-	if(typeof(window.localStorage) != 'undefined'){ 
-		window.localStorage.setItem(key,value); 
-	} 
+	storagePrefix = userId ? userId + ":" : null;
 }
 
-function getStorage(key) 
+function setStorage(key, value)
+{
+	if(storagePrefix && typeof(window.localStorage) != 'undefined'){
+		window.localStorage.setItem(storagePrefix + key,value);
+	}
+}
+
+function getStorage(key)
 {
 	var value = null;
-	if(typeof(window.localStorage) != 'undefined'){ 
-		value = window.localStorage.getItem(key); 
-	} 
+	if(storagePrefix && typeof(window.localStorage) != 'undefined'){
+		value = window.localStorage.getItem(storagePrefix + key);
+	}
 	return value;
 }
 
-function clearStorage(key) 
+function clearStorage(key)
 {
-	if(typeof(window.localStorage) != 'undefined'){ 
-		window.localStorage.removeItem(key); 
-	} 
+	if(storagePrefix && typeof(window.localStorage) != 'undefined'){
+		window.localStorage.removeItem(storagePrefix + key);
+	}
 }

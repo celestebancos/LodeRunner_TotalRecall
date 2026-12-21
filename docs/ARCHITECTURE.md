@@ -2,16 +2,21 @@
 
 ## Big picture
 - Browser game, no build step: CreateJS (`lib/`) canvas rendering, classic `<script>` files sharing globals (no modules).
-- `index.html` loads every script in a fixed order (level data, storage, defs, game logic, UI, `main`); `<body onload="init()">` starts it.
-- `lodeRunner.main.js` boots (`init()`) and holds the game loop, level load/play state (`curLevel`, `playMode`, `levelData`).
-- `lodeRunner.storage.js` owns all saving (localStorage): classic/modern play info, custom levels, scores.
+- `index.html` loads the import map, `cloud.js`, the async module `cloud-client.mjs`, then every game script in a fixed order (level data, storage, defs, game logic, UI, `main`, `signin`); `<body onload="boot()">` starts it.
+- Boot: `boot()` (`lodeRunner.signin.js`) runs `initScreen()`, then the sign-in card; once signed in and allowed, `afterSignIn(me)` sets the storage prefix and calls the game's `init()` (`lodeRunner.main.js`). Its step order is fixed in `docs/plans/WEB_PLAN.md` Part 2. Signing out or another account signing in reloads.
+- `lodeRunner.main.js` holds the game loop, level load/play state (`curLevel`, `playMode`, `levelData`).
+- `lodeRunner.storage.js` owns all saving (localStorage): classic/modern play info, custom levels, scores. Every key goes through `setStorage` / `getStorage` / `clearStorage`, prefixed `<userId>:` (`setStoragePrefix`); no prefix → nothing read or written.
+- Cloud code (Supabase) only in `cloud.js` (global `LR.Cloud`) and `cloud-client.mjs`.
 - Built-in level data lives in `lodeRunner.v.*.js` (one array of level strings per game version).
 - Dev server: `npm start` (http-server, port 8081). Tests: `npm test` (Node, `tools/test-*.js`); CI `.github/workflows/tests.yml`.
 - Moving to the web with family sign-in and Supabase storage: `docs/plans/WEB_PLAN.md`.
 
 ## Files
-- `index.html`: page shell, one `<canvas id="canvas">`, ordered script tags.
-- `lodeRunner.main.js`: `init()`, game loop/tick, level start/finish/die, speed, play modes, canvas scaling.
+- `index.html`: page shell, one `<canvas id="canvas">`, ordered script tags, sign-in card `#who` and name `#me` (HTML + inline CSS).
+- `cloud.js`: `LR.Cloud`: `attach`, `failed`, `ready`, `me`, `current`, `signIn`, `signOut`, `onChange`, `watchAccess` (game `loderunner`), `hasAccess`. Port of Mazeworks' `js/cloud.js`.
+- `cloud-client.mjs`: makes the Supabase client (esm.sh, shared `claudiu.win` cookie) and hands it to `LR.Cloud.attach`.
+- `lodeRunner.signin.js`: `boot()`, `findOutWho`, `afterSignIn`, the card's faces (`wait` / `form` / `offline`), the name (bottom left, in the `NAME_BAR_Y` strip below the canvas) and its Sign out menu.
+- `lodeRunner.main.js`: `initScreen()` (canvas only), `init()` (the game, after sign-in), game loop/tick, level start/finish/die, speed, play modes, canvas scaling.
 - `lodeRunner.storage.js`: localStorage read/write for progress, modern/classic info, custom levels, base64 helpers.
 - `lodeRunner.def.js`: constants (VERSION, AI_VERSION, tile/screen sizes, menu icon positions).
 - `lodeRunner.runner.js`: runner movement, digging, gold pickup, collision.
@@ -40,6 +45,10 @@
 - `cursor/`: `.cur` hand cursors for the editor.
 - `tools/`: upstream disk-image parsers (`.cpp`/`.exe`/`.dsk`) used to extract levels/demos from Apple II disks; our Node tests and check scripts.
 	- `tools/test-migration.js`: static checks on the migrations (RLS on, no `anon` grants, `search_path`).
+	- `tools/fake-cloud.js`: in-memory supabase-js subset with the `loderunner_*` tables, grants, policies, checks and RPCs; `makeFakeCloud({ users, startTime })`, `PEOPLE` (made-up accounts ada, ben, mum, tess, bex). `tools/test-fake-cloud.js` tests it (in `npm test`).
+	- `tools/pretend-supabase.js`: `makeSupabase()` answers `*.supabase.co` REST/auth/RPC from a fake cloud, through `headless.js`'s `intercept`; `down` / `clientDown` switches.
+	- `tools/headless.js`: `open({ intercept })`: headless Chrome over CDP, serving the repo on a free port.
+	- `tools/check-sign-in.js`: browser check of sign-in (not in `npm test`; needs Chrome and esm.sh): `node tools/check-sign-in.js [shots folder]`.
 - `supabase/migrations/`: `loderunner_level`, `loderunner_hiscore`, `loderunner_save` tables, RLS, RPCs `loderunner_throw_away` / `loderunner_restore`.
 - `supabase/checks/loderunner-access.sql`: rolled-back RLS proof, run with `execute_sql`; must end `ALL PASS`.
 - `level_map_scratch_pad`: plain-text scratch grid for drawing level maps.

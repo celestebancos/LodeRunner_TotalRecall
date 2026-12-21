@@ -94,13 +94,13 @@ function canvasEditReSize()
 	canvasX = (BASE_SCREEN_X+toolAreaX) * tileScale + EDIT_PADDING * (NO_OF_TILES_X+1);
 	canvasY =  BASE_SCREEN_Y * tileScale + EDIT_PADDING * (NO_OF_TILES_Y+1);
 	
-	if(canvasX > (screenX1 - menuIconAreaX) || canvasY > screenY1) {
+	if(canvasX > (screenX1 - menuIconAreaX) || canvasY > screenY1 - 2*NAME_BAR_Y) {
 		//(2) can not fit, find new scale 
 		for (var scale = MAX_SCALE*100; scale >= MIN_SCALE*100; scale -= 10) {
 			tileScale = scale/100; //new scale 
 			canvasX = (BASE_SCREEN_X+toolAreaX) * tileScale + EDIT_PADDING * (NO_OF_TILES_X+1);
 			canvasY =  BASE_SCREEN_Y * tileScale + EDIT_PADDING * (NO_OF_TILES_Y+1);
-			if (canvasX <= (screenX1 - menuIconAreaX) && canvasY <= screenY1 || tileScale <= MIN_SCALE) break;
+			if (canvasX <= (screenX1 - menuIconAreaX) && canvasY <= screenY1 - 2*NAME_BAR_Y || tileScale <= MIN_SCALE) break;
 		}
 	}
 	debug("EDIT SCALE = " + tileScale);
