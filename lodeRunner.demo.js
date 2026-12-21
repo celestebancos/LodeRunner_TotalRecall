@@ -216,7 +216,7 @@ function getNextDemoLevel()
 
 function curDemoLevelIsVaild()
 {
-	if(playData == PLAY_DATA_USERDEF) return 0;
+	if(isLevelList(playData)) return 0;
 	return (typeof playerDemoData[curLevel-1] != "undefined");
 }
 

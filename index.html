@@ -58,6 +58,10 @@
 	          padding:2px 8px !important; background:transparent !important; color:#ddd !important; }
 	#me-btn:hover { color:#ffcc00 !important; }
 	#me-menu { margin-bottom:2px; padding:6px; background:#120018; border:2px solid #d6a400; border-radius:4px; }
+	/* showNote(): a save that didn't work */
+	#note { position:fixed; left:50%; top:12px; transform:translateX(-50%); z-index:90; max-width:90vw;
+	        padding:8px 16px; font:15px Verdana, sans-serif; color:#fff; background:#7a0010;
+	        border:2px solid #ff7070; border-radius:4px; box-shadow:0 0 12px #000; pointer-events:none; }
 	</style>
 
 	<!-- What cloud-client.mjs imports (Mazeworks' pinned versions). -->
@@ -135,5 +139,6 @@
 	<button id="me-btn" type="button"></button>
 	<div id="me-menu" class="hidden"><button id="me-out" type="button">Sign out</button></div>
 </div>
+<div id="note" class="hidden" role="status"></div>
 </body>	
 </html>

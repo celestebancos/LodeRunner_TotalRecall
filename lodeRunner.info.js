@@ -107,6 +107,9 @@ function infoMenu(callbackFun, args)
 	case PLAY_MODERN:
 		if(playData == PLAY_DATA_USERDEF) {
 			infoMsg = customInfo;
+		} else if(personList(playData)) {
+			infoMsg = [{type: 'TITLE', contain: playDataToTitleName(playData)},
+			           {type: 'TEXT' , contain: personList(playData).levels.length + " levels by " + personList(playData).author + "."}];
 		} else {
 			infoMsg = getPlayVerInfo(playData);	
 		}

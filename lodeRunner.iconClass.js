@@ -673,6 +673,7 @@ function shareMenuIconClass( _screenX1, _screenY1, _scale, _bitmap)
 				pass: 0,
 				fromPlayData: -1,
 				fromLevel: -1,
+				fromLevelId: null,
 				modified: 1
 			};
 			setTestLevel(testLevelInfo);

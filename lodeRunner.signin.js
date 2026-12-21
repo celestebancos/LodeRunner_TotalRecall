@@ -47,11 +47,27 @@ function afterSignIn(me)
 		// (2) this account's local saves
 		setStoragePrefix(me.id);
 		// (3) Part 4: pull the sync row
-		// (4) Part 3: load levels
-		// (5) the game
-		letPlay(me);
-		init();
+		// (4) everybody's levels (lodeRunner.storage.js)
+		return LR.Cloud.levels().then(function (rows) {
+			loadLevelLists(me, rows);
+			// (5) the game
+			letPlay(me);
+			init();
+		}, function () {
+			whoFace('offline');
+		});
 	});
+}
+
+/** A few words over the game for a moment: a save that didn't work. */
+var noteTimer = null;
+function showNote(text)
+{
+	var note = whoEl('note');
+	note.textContent = text;
+	note.classList.remove('hidden');
+	clearTimeout(noteTimer);
+	noteTimer = setTimeout(function () { note.classList.add('hidden'); }, 6000);
 }
 
 //==================
@@ -99,8 +115,10 @@ function wireSignIn()
 	};
 
 	// The client may never have arrived (esm.sh unreachable): only a reload fetches it again.
+	// Signed in but the levels didn't load: a reload starts again too.
 	whoEl('who-again').onclick = function () {
 		whoFace('wait');
+		if (signedInAs) return window.location.reload();
 		LR.Cloud.ready().then(findOutWho, function () { window.location.reload(); });
 	};
 

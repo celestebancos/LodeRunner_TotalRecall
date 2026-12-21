@@ -1288,16 +1288,18 @@ function handleMenuKeyDown(event)
 function menuDialog(_titleName, _itemList, _stage, _scale, _closeIconEnable, _closeCallBack, _args)
 {
 	var TITLE_TEXT_SIZE = 48 * _scale;
-	var ITEM_TEXT_SIZE = 40 * _scale;
-	
+	var TITLE_AREA_Y = TITLE_TEXT_SIZE * 2 | 0;
+	//A long list (everybody's level lists) gets smaller items, to stay inside the canvas:
+	//the menu is about TITLE_AREA_Y + ITEM_TEXT_SIZE * (3/4 + items * 13/6) high.
+	var ITEM_TEXT_SIZE = Math.min(40 * _scale,
+		(_stage.canvas.height * 0.94 - TITLE_AREA_Y) / (3/4 + (_itemList.length-1) * 13/6));
+
 	var TITLE_TEXT_COLOR = "white";
 	var TITLE_TEXT_SHADOW_COLOR = "gold";
-	
+
 	var ITEM_TEXT_COLOR = "white";
 	var ITEM_TEXT_SHADOW_COLOR = "gold";
-	
-	var TITLE_AREA_Y = TITLE_TEXT_SIZE * 2 | 0;
-	
+
 	var ITEM_AREA_Y = ITEM_TEXT_SIZE * 3/2 | 0;
 	var ITEM_GAP_Y = ITEM_TEXT_SIZE * 2/3 | 0;
 	
@@ -1579,10 +1581,14 @@ function initMenuVariable()
 		if(maxPlayId < playVersionInfo[i].id) maxPlayId = playVersionInfo[i].id;
 	}
 	gameVersionMenuList.push({name: customItemInfo.name, activeFun: subEditMenu});
+	personLists.forEach(function (list) { //after your own list: menu id = playVersionInfo.length + 1 + (playData - PLAY_DATA_PERSON)
+		gameVersionMenuList.push({name: " " + playDataToTitleName(list.playData) + " ", activeFun: subPersonMenu});
+	});
 }
 
-function getPlayVerData(id) 
+function getPlayVerData(id)
 {
+	if(personList(id)) return personList(id).maps;
 	for(var i = 0; i < playVersionInfo.length; i++) {
 		if(playVersionInfo[i].id == id) return playVersionInfo[i].verData;
 	}
@@ -1610,6 +1616,9 @@ function menuIdToPlayData(menuId)
 {
 	if(menuId == playVersionInfo.length) return PLAY_DATA_USERDEF; //user created
 	else if (menuId < playVersionInfo.length) return playVersionInfo[menuId].id;
+	else if (personList(PLAY_DATA_PERSON + menuId - playVersionInfo.length - 1)) {
+		return PLAY_DATA_PERSON + menuId - playVersionInfo.length - 1; //somebody else's levels
+	}
 	
 	error(arguments.callee.name, "design error, menuId =" + menuId );
 	
@@ -1620,7 +1629,8 @@ var playDataNameUserDef = "Custom Levels";
 function playDataToTitleName(verId)
 {
 	if(verId == PLAY_DATA_USERDEF) return playDataNameUserDef;
-	
+	if(personList(verId)) return personList(verId).author + "'s Levels";
+
 	for(var i = 0; i < playVersionInfo.length; i++) {
 		if(playVersionInfo[i].id == verId) return playVersionInfo[i].name;
 	}
@@ -1644,6 +1654,9 @@ function playData2GameVersionMenuId()
 {
 	if(playData == PLAY_DATA_USERDEF) {
 		gameVersionMenuList[0].activeItem = playVersionInfo.length;
+		return gameVersionMenuList[0].activeItem;
+	} else if(personList(playData)) {
+		gameVersionMenuList[0].activeItem = playVersionInfo.length + 1 + playData - PLAY_DATA_PERSON;
 		return gameVersionMenuList[0].activeItem;
 	} else {
 		for(var i = 0; i < playVersionInfo.length; i++) {
@@ -1699,7 +1712,16 @@ function gameMenu(callbackFun)
 		if(playMode == PLAY_EDIT || playMode == PLAY_TEST) 	editMenuList[0].activeItem = 0; //edit.edit
 		else editMenuList[0].activeItem = 1; // edit.play
 		if(editLevels > 0) addMenuItem(editMenuList,  editPlayItemObj, 2);
-		menuDialog(titleName, editMenuList, mainStage, tileScale, 1, mainMenuClose, callbackFun);	
+		menuDialog(titleName, editMenuList, mainStage, tileScale, 1, mainMenuClose, callbackFun);
+		return;
+	case (gameVersionMenuList[0].activeItem > playVersionInfo.length): //somebody else's levels: play only
+		var personMenuList = [
+			{ activeItem: 0 },
+			{ name: " Play Mode ",           activeFun: modernPlay },
+			{ name: " Change Game Version ", activeFun: gameVersionMenu }
+		];
+		titleName = " " + playDataToTitleName(menuIdToPlayData(gameVersionMenuList[0].activeItem)) + " ";
+		menuDialog(titleName, personMenuList, mainStage, tileScale, 1, mainMenuClose, callbackFun);
 		return;
 	case (gameVersionMenuList[0].activeItem < playVersionInfo.length):
 		titleName = playVersionInfo[gameVersionMenuList[0].activeItem].name;
@@ -1743,7 +1765,14 @@ function subGameMenu(id, callbackFun)
 	classicPlay(id, callbackFun); //set as classic mode
 }
 
-function subEditMenu(id, callbackFun)	
+function subPersonMenu(id, callbackFun)
+{
+	gameVersionMenuList[0].activeItem = id;
+	playData = menuIdToPlayData(id);
+	modernPlay(id, callbackFun); //play mode: other people's levels can't be edited
+}
+
+function subEditMenu(id, callbackFun)
 {
 	gameVersionMenuList[0].activeItem = id;
 	//menuDialog("  Your Own Levels  ", editMenuList, mainStage, tileScale, 1, mainMenu, callbackFun);
