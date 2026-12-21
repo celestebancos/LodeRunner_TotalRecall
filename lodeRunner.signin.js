@@ -1,0 +1,124 @@
+/* lodeRunner.signin.js: the sign-in card, the signed-in name, and boot().
+ *
+ * <body onload="boot()">. The screen is set up at once; the game itself
+ * (init() in lodeRunner.main.js) waits behind the card until somebody is
+ * signed in and allowed to play. Signing out, or somebody else signing in
+ * (another tab, another family site), reloads the page.
+ *
+ * Card faces (#who data-face): wait, form, offline; hidden once playing.
+ */
+
+var signedInAs = null; //id of whoever afterSignIn set the game up for
+
+function boot()
+{
+	initScreen();
+	wireSignIn();
+	LR.Cloud.onChange(function (id) {
+		if (!signedInAs) { if (id) findOutWho(); return; }
+		if (id !== signedInAs) window.location.reload();
+	});
+	findOutWho();
+}
+
+/** Let in whoever is signed in, or put up the card that asks. */
+function findOutWho()
+{
+	return LR.Cloud.me().then(function (me) {
+		if (signedInAs) return;
+		if (me) return afterSignIn(me);
+		askToSignIn();
+	}, function () {
+		if (!signedInAs) whoFace('offline');
+	});
+}
+
+/**
+ * Start the game for `me`. The order is fixed for the whole web plan
+ * (docs/plans/WEB_PLAN.md, Part 2); later parts add their steps where marked.
+ */
+function afterSignIn(me)
+{
+	signedInAs = me.id;
+	whoFace('wait');
+	// (1) the first has_game_access answer: a blocked kid never glimpses the game
+	return LR.Cloud.watchAccess().then(function (mayPlay) {
+		if (!mayPlay) return;
+		// (2) this account's local saves
+		setStoragePrefix(me.id);
+		// (3) Part 4: pull the sync row
+		// (4) Part 3: load levels
+		// (5) the game
+		letPlay(me);
+		init();
+	});
+}
+
+//==================
+// the card
+//==================
+function whoEl(id) { return document.getElementById(id); }
+
+function whoFace(face)
+{
+	var who = whoEl('who');
+	who.dataset.face = face;
+	who.classList.remove('hidden');
+}
+
+function askToSignIn()
+{
+	if (whoEl('who').dataset.face === 'form') return; //they may be half way through it
+	whoFace('form');
+	whoEl('who-email').focus();
+}
+
+function letPlay(me)
+{
+	whoEl('who-pw').value = '';
+	whoEl('who').classList.add('hidden');
+	whoEl('me-btn').textContent = me.name;
+	whoEl('me-btn').title = me.name;
+	whoEl('me').classList.remove('hidden');
+}
+
+function wireSignIn()
+{
+	whoEl('who-form').onsubmit = function (e) {
+		e.preventDefault();
+		var btn = whoEl('who-in'), wrong = whoEl('who-wrong');
+		if (btn.disabled) return;
+		btn.disabled = true;
+		wrong.classList.add('hidden');
+		LR.Cloud.signIn(whoEl('who-email').value.trim(), whoEl('who-pw').value).then(findOutWho, function (err) {
+			wrong.textContent = err.message;
+			wrong.classList.remove('hidden');
+			whoEl('who-pw').focus();
+			whoEl('who-pw').select();
+		}).then(function () { btn.disabled = false; });
+	};
+
+	// The client may never have arrived (esm.sh unreachable): only a reload fetches it again.
+	whoEl('who-again').onclick = function () {
+		whoFace('wait');
+		LR.Cloud.ready().then(findOutWho, function () { window.location.reload(); });
+	};
+
+	// The name, and its menu
+	var menu = whoEl('me-menu');
+	whoEl('me-btn').onclick = function (e) {
+		e.stopPropagation();
+		menu.classList.toggle('hidden');
+	};
+	document.addEventListener('click', function (e) {
+		if (!menu.contains(e.target)) menu.classList.add('hidden');
+	});
+	whoEl('me-out').onclick = function () {
+		var btn = whoEl('me-out');
+		btn.disabled = true;
+		LR.Cloud.signOut().then(function () { window.location.reload(); }, function () {
+			btn.disabled = false;
+			btn.textContent = 'Couldn’t sign out. Try again';
+		});
+	};
+}

@@ -61,17 +61,22 @@ var curTheme = THEME_APPLE2; //support 2 themes: apple2 & C64
 
 var dbName = "LodeRunner";
 
-function init()
+//The screen only: runs before anybody is signed in (boot() in lodeRunner.signin.js)
+function initScreen()
 {
 	var screenSize = getScreenSize();
 	screenX1 = screenSize.x;
 	screenY1 = screenSize.y;
-	
+
 	canvasReSize();
 	createStage();
 	setBackground();
 	initAutoDemoRnd(); //init auto demo random levels
-	
+}
+
+//The game itself: runs once signed in, with the storage prefix set
+function init()
+{
 	loadStoreVariable(); //load data from localStorage
 	initMenuVariable();  //init menu variable
 	
@@ -105,7 +110,8 @@ function canvasReSize()
 		canvasY = BASE_SCREEN_Y * tileScale;
 		//if (canvasX <= screenX1 && canvasY <= screenY1 || tileScale <= MIN_SCALE) break;
 		iconSizeX = BASE_ICON_X * 2 * tileScale;
-		if( (canvasX+iconSizeX) <= screenX1 && canvasY <= screenY1 || tileScale <= MIN_SCALE) break;
+		//leave NAME_BAR_Y below (and above) for the signed-in name (lodeRunner.signin.js)
+		if( (canvasX+iconSizeX) <= screenX1 && canvasY <= screenY1 - 2*NAME_BAR_Y || tileScale <= MIN_SCALE) break;
 	}
 	debug("SCALE=" + tileScale);
 	//debug("screenX1 = " + screenX1 + " screenY1 = " + screenY1 + "scale = " + scale);

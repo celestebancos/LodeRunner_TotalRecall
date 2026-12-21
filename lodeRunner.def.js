@@ -19,6 +19,7 @@ var MIN_SCALE = 0.5,
 	MAX_SCALE = 3;
 
 var MENU_ICON_X = 40, MENU_ICON_Y = 36, ICON_BORDER = 4;
+var NAME_BAR_Y = 24; //room below (and above) the canvas for the signed-in name
 var BASE_ICON_X = (MENU_ICON_X + ICON_BORDER * 2);
 
 var KEYCODE_BKSPACE = 8, //backspace
