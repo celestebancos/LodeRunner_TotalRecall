@@ -46,9 +46,13 @@ function afterSignIn(me)
 		if (!mayPlay) return;
 		// (2) this account's local saves
 		setStoragePrefix(me.id);
-		// (3) Part 4: pull the sync row
-		// (4) everybody's levels (lodeRunner.storage.js)
-		return LR.Cloud.levels().then(function (rows) {
+		levelAuthorName = me.name;
+		levelAuthorId = me.id;
+		// (3) the sync row (lodeRunner.storage.js); not reaching it doesn't stop the game
+		return pullSave().then(function () {
+			// (4) everybody's levels (lodeRunner.storage.js)
+			return LR.Cloud.levels();
+		}).then(function (rows) {
 			loadLevelLists(me, rows);
 			// (5) the game
 			letPlay(me);

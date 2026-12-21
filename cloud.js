@@ -289,11 +289,57 @@
     }).then(answer);
   }
 
+  // --- high scores -----------------------------------------------------------
+  //
+  // loderunner_hiscore: append-only; a board is 'v<playData>' (a built-in
+  // version) or 'u:<author id>' (a person's list). Rows { name, score, level }.
+
+  var TOP = 10;
+
+  /** The best `TOP` on a board, best first; the earlier of two equal scores first. */
+  function hiScores(board) {
+    return ready().then(function (c) {
+      return c.from('loderunner_hiscore').select('name, score, level').eq('board', board)
+        .order('score', { ascending: false }).order('created_at').limit(TOP);
+    }).then(answer);
+  }
+
+  /** { board, name, score, level } */
+  function addHiScore(s) {
+    return ready().then(function (c) {
+      return c.from('loderunner_hiscore')
+        .insert({ board: s.board, name: String(s.name || 'Somebody').slice(0, 60), score: s.score, level: s.level });
+    }).then(answer);
+  }
+
+  // --- everything else the game saves ------------------------------------------
+  //
+  // loderunner_save: one row per person, { data: { <key>: <string> }, updatedAt }.
+
+  /** Your row, or null if there is none yet. */
+  function loadSave(userId) {
+    return ready().then(function (c) {
+      return c.from('loderunner_save').select('data, updated_at').eq('user_id', userId).maybeSingle();
+    }).then(function (r) {
+      var row = answer(r);
+      return row ? { data: row.data || {}, updatedAt: row.updated_at } : null;
+    });
+  }
+
+  /** Replace your row's data. Resolves to its new updated_at. */
+  function pushSave(data) {
+    return ready().then(function (c) {
+      return c.from('loderunner_save').upsert({ data: data }, { onConflict: 'user_id' })
+        .select('updated_at').single();
+    }).then(function (r) { return answer(r).updated_at; });
+  }
+
   LR.Cloud = {
     attach: attach, failed: failed, ready: ready,
     me: me, current: current, signIn: signIn, signOut: signOut, onChange: onChange,
     hasAccess: hasAccess, watchAccess: watchAccess,
     levels: levels, addLevel: addLevel, saveLevel: saveLevel, throwAway: throwAway,
+    hiScores: hiScores, addHiScore: addHiScore, loadSave: loadSave, pushSave: pushSave,
     _reset: forget          // for the tests, which change who is signed in by hand
   };
 

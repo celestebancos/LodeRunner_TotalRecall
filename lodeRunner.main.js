@@ -1252,13 +1252,8 @@ function beginPlay()
 		if(playMode == PLAY_DEMO || playMode == PLAY_DEMO_ONCE) initForPlay();
 	} else { 
 
-		if(playerName == "" || playerName.length <= 1) {
-			inputPlayerName(mainStage, showHelpMenu);
-		} else {
-			showHelpMenu();
-		}
-			
-		
+		showHelpMenu(); //the player's name is the signed-in name: nothing to ask
+
 		if(playMode != PLAY_TEST && playMode != PLAY_EDIT) {
 			enableAutoDemoTimer(); //while start game and idle too long will into demo mode
 		}

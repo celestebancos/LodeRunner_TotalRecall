@@ -1,6 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 3 done (PR #5). Next: Part 4.
+**Status:** Part 4 done (PR #6). Next: Part 5.
 (Each part updates this line when it starts and when it ends.)
 
 ## Goal
@@ -201,15 +201,21 @@ Done when: levels live only in the database and everyone sees everyone's. PR; me
 
 Read first: `lodeRunner.hiscore.js`, `lodeRunner.storage.js` (`setStorage` and friends, player name, uid).
 
-- [ ] Board key: built-in versions `v<playData>`; a person's list `u:<authorId>` (your own list too). Scores are recorded in Challenge mode only, as today, and people's lists have no Challenge mode, so `u:` boards stay empty for now; the board format is ready for the TODO item that adds Challenge to people's lists. Don't add it in this plan.
-- [ ] `showScoreTable`'s `init` becomes async: draw the table frame with "Loading…", select the top 10 for the board (`order score desc, created_at asc`, `limit 10`) mapped to today's `{ s, n, l }` rows, then draw. When a score qualifies, insert `{ board, name: me().name, score, level }` instead of calling `inputHiScoreName` (no name entry), and show the table with the new row highlighted as today. Names shown upper-cased and cut to `MAX_HISCORE_NAME_LENGTH` as today. Select or insert failing: show the table from what loaded (or empty) with a short "Couldn't reach the high scores" line; the game carries on as after any score table.
-- [ ] Sync: synced keys = every key passing through `setStorage` except `loderunner_userLevel*`, `loderunner_editInfo`, `loderunner_hiScore*`, `loderunner_uid`, `loderunner_player`. The stamp `<userId>:loderunner__syncedAt` (the `updated_at` last pulled or pushed) is written with `localStorage` directly, not `setStorage`, so it never syncs.
+- [x] Board key: built-in versions `v<playData>`; a person's list `u:<authorId>` (your own list too). Scores are recorded in Challenge mode only, as today, and people's lists have no Challenge mode, so `u:` boards stay empty for now; the board format is ready for the TODO item that adds Challenge to people's lists. Don't add it in this plan.
+	- As built: `hiScoreBoard(pd)` in `lodeRunner.hiscore.js`; your own id is `levelAuthorId` (`lodeRunner.storage.js`, set in `afterSignIn` and `loadLevelLists`).
+- [x] `showScoreTable`'s `init` becomes async: draw the table frame with "Loading…", select the top 10 for the board (`order score desc, created_at asc`, `limit 10`) mapped to today's `{ s, n, l }` rows, then draw. When a score qualifies, insert `{ board, name: me().name, score, level }` instead of calling `inputHiScoreName` (no name entry), and show the table with the new row highlighted as today. Names shown upper-cased and cut to `MAX_HISCORE_NAME_LENGTH` as today. Select or insert failing: show the table from what loaded (or empty) with a short "Couldn't reach the high scores" line; the game carries on as after any score table.
+	- As built: the subtitle line (was "LOCAL HIGH SCORES") shows the state: `LOADING...`, `FAMILY HIGH SCORES`, or `COULD NOT REACH HIGH SCORES` (the game font has no apostrophe). The new row blinks (400 ms) and the table stays 5 s (3.5 s otherwise; any key closes it); a winner's ending music plays while it shows. A new score goes after equal ones (matches `created_at asc`). Keys are swallowed while it loads. A score that doesn't qualify closes the table without sending, as before; a select that fails still sends the score. Just looking (the key in `lodeRunner.key.js`) shows an empty board rather than nothing. `inputHiScoreName`, `inputPlayerName` and `inputString` are gone; `inputNameState` stays 0 (the gamepad reads it).
+- [x] Sync: synced keys = every key passing through `setStorage` except `loderunner_userLevel*`, `loderunner_editInfo`, `loderunner_hiScore*`, `loderunner_uid`, `loderunner_player`. The stamp `<userId>:loderunner__syncedAt` (the `updated_at` last pulled or pushed) is written with `localStorage` directly, not `setStorage`, so it never syncs.
 	- `afterSignIn` step (3): fetch the row. Row newer than `syncedAt` (or no local stamp) → replace the local synced keys with it. Else, if local has changes → push.
 	- Any synced `setStorage` / `clearStorage` marks dirty and pushes after 3 s quiet (upsert whole `data`), and at once on `visibilitychange` → hidden. Failures retry on the next change; no message.
-- [ ] Player name: `getPlayerName()` returns `me().name`; `setPlayerName` does nothing; every caller of `inputPlayerName` / `inputHiScoreName` skips the prompt and goes on as if the name had been entered.
-- [ ] `tools/test-sync.js` and `tools/test-hiscore.js` (in `npm test`, fake cloud): two "computers" (two storage maps, one account) pass progress back and forth; newest wins; a qualifying score lands on the right board with the account name; tester's scores hidden from ada.
+	- As built: `isSyncedKey`, `pullSave`, `pushSave` in `lodeRunner.storage.js`. "Newer" = `updated_at` differs from the stamp (only pushes change it; no timestamp parsing). Dirty is a second local-only key, `loderunner__syncDirty` (`loderunner__*` never syncs), so changes that didn't go up are pushed at the next sign-in. A first sign-in with local saves and no row pushes them. A pull that fails starts the game on local saves and pushes nothing until the next change (so it can't blindly overwrite a row it couldn't read). The game waits for the pull, not for its push.
+- [x] Player name: `getPlayerName()` returns `me().name`; `setPlayerName` does nothing; every caller of `inputPlayerName` / `inputHiScoreName` skips the prompt and goes on as if the name had been entered.
+	- As built: returns `levelAuthorName` (= `me().name`).
+- [x] `tools/test-sync.js` and `tools/test-hiscore.js` (in `npm test`, fake cloud): two "computers" (two storage maps, one account) pass progress back and forth; newest wins; a qualifying score lands on the right board with the account name; tester's scores hidden from ada.
+	- As built: the shared vm set-up moved to `tools/vm-game.js` (`test-levels.js` uses it too). `test-hiscore.js` drives `showScoreTable` with stubbed drawing. Also `tools/check-scores.js` (browser, pretend Supabase, not in `npm test`): no name asked, progress up and down, a score on board `v1`; the table screenshot looked right.
 
 Done when: scores are family-wide and progress follows the account. PR; merge.
+- As built: done (PR #6).
 
 ## Part 5: Link to a level, copied-from line, save conflict, Thrown away
 

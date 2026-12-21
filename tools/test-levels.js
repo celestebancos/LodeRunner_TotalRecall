@@ -3,61 +3,18 @@
 // context against tools/fake-cloud.js. Plain Node: `node tools/test-levels.js`.
 
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
 const { makeFakeCloud, PEOPLE } = require('./fake-cloud.js');
+const vmGame = require('./vm-game.js');
+const { makeStorage, person, id } = vmGame;
 
-const ROOT = path.join(__dirname, '..');
-const person = (who) => PEOPLE.find((p) => p.who === who);
-const id = (who) => person(who).id;
 const map = (c) => c.repeat(28) + ' '.repeat(420);   // a level whose top row is all `c`
 const A = map('#'), B = map('@'), C = map('H'), D = map('-');
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
-function makeStorage() {
-  const items = new Map();
-  return {
-    items,
-    getItem: (k) => (items.has(k) ? items.get(k) : null),
-    setItem: (k, v) => { items.set(k, String(v)); },
-    removeItem: (k) => { items.delete(k); },
-  };
-}
-
 /** The game's storage code, signed in as `who` on its own client, with its level lists loaded. */
-async function game(cloud, who, storage) {
-  const client = cloud.makeClient();
-  await client.auth.signInWithPassword({ email: id(who) });
-  const ctx = {
-    console, Promise, setTimeout, clearTimeout,
-    localStorage: storage || makeStorage(),
-    document: { addEventListener() {} },
-    addEventListener() {},
-    notes: [],
-  };
-  ctx.window = ctx;
-  vm.createContext(ctx);
-  ['lodeRunner.storage.js', 'lodeRunner.def.js', 'cloud.js'].forEach((f) => {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-  });
-  // what the rest of the game provides (lodeRunner.menu.js, edit.js, signin.js, misc.js)
-  vm.runInContext(`
-    var maxPlayId = 5, playDataNameUserDef = "Custom Levels", customItemInfo = { id: 999, name: " Custom Levels " };
-    function getPlayVerData() { return []; }
-    function playData2GameVersionMenuId() {}
-    function delUserLevelScore() {}
-    function error(where, what) { throw new Error(where + ': ' + what); }
-    function debug() {}
-    function showNote(text) { notes.push(text); }
-  `, ctx);
-  ctx.LR.Cloud.attach(client);
-  ctx.setStoragePrefix(id(who));
-  ctx.loadLevelLists({ id: id(who), name: person(who).name }, await ctx.LR.Cloud.levels());
-  return ctx;
-}
+const game = (cloud, who, storage) => vmGame.game(cloud, who, { storage });
 
 /** A level put straight into the database by `who`. */
 async function put(cloud, who, position, levelMap) {
