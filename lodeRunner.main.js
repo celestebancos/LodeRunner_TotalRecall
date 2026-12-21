@@ -82,10 +82,8 @@ function init()
 	
 	getLastPlayInfo();
 	initDemoData(); //get demo data from server
-	
-	////genUserLevel(MAX_EDIT_LEVEL); //for debug only
-	getEditLevelInfo(); //load edit levels
-	showLoadingPage(); //preload function 
+
+	showLoadingPage(); //preload function (the level lists are loaded before init: loadLevelLists)
 }
 
 function loadStoreVariable()
@@ -214,8 +212,6 @@ function stopDemoAndPlay()
 	
 	if(playMode == PLAY_DEMO || playMode == PLAY_DEMO_ONCE) selectIconObj.disable(1); 
 	if(playMode == PLAY_DEMO_ONCE) showStartMsg = 0;
-	////genUserLevel(MAX_EDIT_LEVEL); //for debug only
-	////getEditLevelInfo(); //load edit levels
 	selectGame(showStartMsg);
 }
 
@@ -1196,11 +1192,11 @@ function showDataMsg()
 			nameTxt1 = "Demo Mode";
 			break;	
 		case PLAY_CLASSIC:
-			if(playData != PLAY_DATA_USERDEF) nameTxt1 = "Challenge Mode";
-			else nameTxt1 = "Play Mode";	
+			if(!isLevelList(playData)) nameTxt1 = "Challenge Mode";
+			else nameTxt1 = "Play Mode";
 			break;
 		case PLAY_MODERN:
-			if(playData != PLAY_DATA_USERDEF) nameTxt1 = "Training Mode";
+			if(!isLevelList(playData)) nameTxt1 = "Training Mode";
 			else nameTxt1 = "Play Mode";	
 			break;	
 		}

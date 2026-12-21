@@ -236,10 +236,64 @@
     }, function () { return true; });
   }
 
+  // --- levels ----------------------------------------------------------------
+  //
+  // loderunner_level: everybody's live levels, as { id, authorId, author,
+  // position, map, copiedFrom, updatedAt }. Each call rejects if it did not work.
+
+  var LEVEL_COLUMNS = 'id, author_id, author_name, position, map, copied_from, updated_at';
+
+  function levelRow(r) {
+    return { id: r.id, authorId: r.author_id, author: r.author_name, position: r.position,
+             map: r.map, copiedFrom: r.copied_from, updatedAt: r.updated_at };
+  }
+
+  function answer(r) {
+    if (r.error) throw new Error(r.error.message || 'The database said no.');
+    return r.data;
+  }
+
+  /** Every live level this person may see, by author then place in their list. */
+  function levels() {
+    return ready().then(function (c) {
+      return c.from('loderunner_level').select(LEVEL_COLUMNS).is('deleted_at', null)
+        .order('author_name').order('position');
+    }).then(function (r) { return answer(r).map(levelRow); });
+  }
+
+  /** A new level of your own: { position, map, authorName, copiedFrom }. */
+  function addLevel(l) {
+    return ready().then(function (c) {
+      return c.from('loderunner_level')
+        .insert({ author_name: String(l.authorName || '').slice(0, 60), position: l.position, map: l.map,
+                  copied_from: l.copiedFrom || null })
+        .select(LEVEL_COLUMNS).single();
+    }).then(function (r) { return levelRow(answer(r)); });
+  }
+
+  /** A new map for one of your levels. */
+  function saveLevel(id, map) {
+    return ready().then(function (c) {
+      return c.from('loderunner_level').update({ map: map }).eq('id', id).select(LEVEL_COLUMNS);
+    }).then(function (r) {
+      var rows = answer(r);
+      if (!rows.length) throw new Error('That level isn’t yours to change, or is gone.');
+      return levelRow(rows[0]);
+    });
+  }
+
+  /** Into the thrown away pile (a parent can restore it). */
+  function throwAway(id) {
+    return ready().then(function (c) {
+      return c.rpc('loderunner_throw_away', { level: id });
+    }).then(answer);
+  }
+
   LR.Cloud = {
     attach: attach, failed: failed, ready: ready,
     me: me, current: current, signIn: signIn, signOut: signOut, onChange: onChange,
     hasAccess: hasAccess, watchAccess: watchAccess,
+    levels: levels, addLevel: addLevel, saveLevel: saveLevel, throwAway: throwAway,
     _reset: forget          // for the tests, which change who is signed in by hand
   };
 

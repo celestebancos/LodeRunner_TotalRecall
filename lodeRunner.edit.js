@@ -457,8 +457,9 @@ function drawNewButton()
 				disableTestButton();
 			}
 			clearTestLevel();
-			testLevelInfo.fromPlayData = -1; 
+			testLevelInfo.fromPlayData = -1;
 			testLevelInfo.fromLevel = -1;
+			testLevelInfo.fromLevelId = null;
 		}
 		startEditTicker();
 		gameResume();
@@ -538,6 +539,9 @@ function drawLoadButton()
 				activeFun:  loadSelectMenu
 			});
 		}
+		personLists.forEach(function (list) { //copy somebody else's level into your list
+			editGameVersionList.push({ name: " " + playDataToTitleName(list.playData) + " ", id: list.playData, activeFun: loadSelectMenu });
+		});
 	}
 	
 	function menuId2GameVersionId(id)			
@@ -552,6 +556,8 @@ function drawLoadButton()
 		testLevelInfo.pass = 1;
 		testLevelInfo.fromPlayData = loadPlayData;
 		testLevelInfo.fromLevel = level;
+		//the numbers change between page loads; the id is what copied_from keeps
+		testLevelInfo.fromLevelId = personList(loadPlayData) ? personList(loadPlayData).levels[level-1].id : null;
 		setTestLevel(testLevelInfo);
 		startEditMode();
 	}
@@ -663,13 +669,25 @@ function drawSaveButton()
 	saveButton.y1 = y + tileHScale;
 	editorButton[editorButton.length] = saveButton;
 
+	var saving = 0;
 	function saveButtonClick()
 	{
+		if(saving) return;
+		saving = 1;
 		gamePause();
 		stopEditTicker();
-		saveEditLevel();
-		yesNoDialog(["Save Successful", "Play It ?"], yesBitmap, noBitmap, mainStage, tileScale, playConfirm);
-
+		saveEditLevel().then(function () {
+			saving = 0;
+			yesNoDialog(["Save Successful", "Play It ?"], yesBitmap, noBitmap, mainStage, tileScale, playConfirm);
+		}, function () {
+			saving = 0;
+			testLevelInfo.modified = 1; //nothing is lost: it is still the editor's level
+			setTestLevel(testLevelInfo);
+			showNote("Couldn’t save. Check the internet and try again.");
+			gameResume();
+			setButtonState();
+			startEditTicker();
+		});
 	}
 
 	function playConfirm(rc)
@@ -782,17 +800,22 @@ function delUserLevelScore(level)
 	setModernScoreInfo();
 }
 
+//Resolves once the database has it (lodeRunner.storage.js changes the list at once,
+//and puts it back if the save fails)
 function saveEditLevel()
 {
+	var saved;
 	map2LevelData();
 	if(testLevelInfo.level > editLevels) { // new level
-		addEditLevel(testLevelInfo.levelMap);
+		testLevelInfo.level = editLevels + 1;
+		saved = addEditLevel(testLevelInfo.levelMap, testLevelInfo.fromLevelId);
 	} else {
-		setEditLevel(testLevelInfo.level, testLevelInfo.levelMap);
+		saved = setEditLevel(testLevelInfo.level, testLevelInfo.levelMap);
 	}
-	clearUserLevelScore(); //clear score 
+	clearUserLevelScore(); //clear score
 	testLevelInfo.modified = 0;
 	setEditSelectMenu();
+	return saved.then(null, function (e) { setEditSelectMenu(); throw e; });
 }
 	
 function stageMouseDown(event)
@@ -936,6 +959,7 @@ function editSelectLevel(level)
 	testLevelInfo.level = level;
 	testLevelInfo.levelMap = editLevelData[level-1];
 	testLevelInfo.fromPlayData = testLevelInfo.fromLevel = -1;
+	testLevelInfo.fromLevelId = null;
 	setTestLevel(testLevelInfo);
 	startEditMode();
 }
@@ -1068,6 +1092,7 @@ function editHandleKeyDown(event)
 		testLevelInfo.modified = 1;
 		testLevelInfo.pass = copyLevelPassed;
 		testLevelInfo.fromPlayData = testLevelInfo.fromLevel = -1;
+		testLevelInfo.fromLevelId = null;
 		setTestLevel(testLevelInfo);
 		startEditMode();
 		setTimeout(function() { showTipsText("PASTE MAP", 1500);}, 50);

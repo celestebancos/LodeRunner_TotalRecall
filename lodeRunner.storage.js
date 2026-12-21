@@ -124,32 +124,39 @@ function getModernInfo()
 		break;
 	case (playData == PLAY_DATA_USERDEF):
 		if(editLevels > 0) {
-			infoJSON = getStorage(STORAGE_USER_INFO); 
+			infoJSON = getStorage(STORAGE_USER_INFO);
 			levelData = editLevelData;
 		} else { //no any user created level !
 			playData = 1;
 			playData2GameVersionMenuId();
-			infoJSON = getStorage(STORAGE_MODERN_INFO+1); 
+			infoJSON = getStorage(STORAGE_MODERN_INFO+1);
 			levelData = getPlayVerData(playData);
 		}
-		break;	
-	default:		
+		break;
+	case (personList(playData) != null):
+		infoJSON = getStorage(STORAGE_PACK_INFO + personList(playData).authorId);
+		levelData = personList(playData).maps;
+		break;
+	default:
 		error(arguments.callee.name, "design error, value =" + playData );
-		playData = 1;	
+		playData = 1;
+		levelData = getPlayVerData(playData);
 		break;
 	}
-	
-	if(infoJSON == null) {
-		curScore = 0;	
-		curLevel = 1;
-		runnerLife = RUNNER_LIFE;
-	} else {
+
+	curScore = 0;
+	curLevel = 1;
+	runnerLife = RUNNER_LIFE;
+	if(infoJSON != null) {
 		var infoObj = JSON.parse(infoJSON);
-		curScore = 0;
 		curLevel = infoObj.l;
-		runnerLife = RUNNER_LIFE;
+		if(infoObj.id && personList(playData)) { //the level itself, wherever it is in the list now
+			var at = levelIndexById(personList(playData).levels, infoObj.id);
+			if(at >= 0) curLevel = at + 1;
+		}
 	}
-	getModernScoreInfo();	
+	if(!(curLevel >= 1 && curLevel <= levelData.length)) curLevel = 1; //its list got shorter
+	getModernScoreInfo();
 }
 
 function setModernInfo()
@@ -164,6 +171,10 @@ function setModernInfo()
 	case (playData == PLAY_DATA_USERDEF):
 		setStorage(STORAGE_USER_INFO, infoJSON); //user created
 		break;
+	case (personList(playData) != null):
+		var list = personList(playData), level = list.levels[curLevel-1];
+		setStorage(STORAGE_PACK_INFO + list.authorId, JSON.stringify({ l: curLevel, id: level ? level.id : null }));
+		break;
 	default:
 		error(arguments.callee.name, "design error, value =" + playData );
 		break;	
@@ -177,7 +188,10 @@ function clearModernInfo()
 		clearStorage(STORAGE_MODERN_INFO+playData);	
 		break;
 	case (playData == PLAY_DATA_USERDEF):
-		clearStorage(STORAGE_USER_INFO);	
+		clearStorage(STORAGE_USER_INFO);
+		break;
+	case (personList(playData) != null):
+		clearStorage(STORAGE_PACK_INFO + personList(playData).authorId);
 		break;
 	default:
 		error(arguments.callee.name, "design error, value =" + playData );
@@ -196,8 +210,14 @@ function getModernScoreInfo()
 		break;
 	case (playData == PLAY_DATA_USERDEF):
 		infoJSON = getStorage(STORAGE_USER_SCORE_INFO);  //user created
-		levelSize = MAX_EDIT_LEVEL;	
+		levelSize = MAX_EDIT_LEVEL;
 		break;
+	case (personList(playData) != null): //kept as { <level id>: score }, as their places change
+		var byId = packScores(personList(playData));
+		modernScoreInfo = personList(playData).levels.map(function (l) {
+			return byId.hasOwnProperty(l.id) ? byId[l.id] : -1;
+		});
+		return;
 	default:
 		error(arguments.callee.name, "design error, value =" + playData );
 		break;	
@@ -222,7 +242,12 @@ function setModernScoreInfo()
 		setStorage(STORAGE_MODERN_SCORE_INFO+playData, infoJSON); 
 		break;
 	case (playData == PLAY_DATA_USERDEF):
-		setStorage(STORAGE_USER_SCORE_INFO, infoJSON); 
+		setStorage(STORAGE_USER_SCORE_INFO, infoJSON);
+		break;
+	case (personList(playData) != null):
+		var list = personList(playData), byId = packScores(list);
+		list.levels.forEach(function (l, i) { if(modernScoreInfo[i] >= 0) byId[l.id] = modernScoreInfo[i]; });
+		setStorage(STORAGE_PACK_SCORE + list.authorId, JSON.stringify(byId));
 		break;
 	default:
 		error(arguments.callee.name, "design error, value =" + playData );
@@ -246,105 +271,158 @@ function setFirstPlayInfo()
 	setStorage(STORAGE_FIRST_PLAY, VERSION);
 }
 
-//=====================
-// for edit mode
-//=====================
+//=====================================================================
+// Level lists: the family's levels, from the database (LR.Cloud, loderunner_level),
+// loaded once after sign-in (afterSignIn step 4 in lodeRunner.signin.js).
+//   Your own list: playData PLAY_DATA_USERDEF, editLevelData (maps), editLevelRefs
+//     beside it ({ id, position, updatedAt, copiedFrom }; id null while being added).
+//   Everybody else's: playData PLAY_DATA_PERSON, +1, ... by name, numbered afresh on
+//     each page load; play only. Progress and best scores per author id.
+//=====================================================================
 
-var editLevelData, editLevels = -1, editLevelInfo;
+var PLAY_DATA_PERSON = 1001;
+var STORAGE_PACK_INFO = "loderunner_packInfo_";   //+ author id: { l, id } (level number and its id)
+var STORAGE_PACK_SCORE = "loderunner_packScore_"; //+ author id: { <level id>: best score }
 
-function delEditLevel(level) 
+var editLevelData = [], editLevels = -1, editLevelRefs = [];
+var personLists = []; //[{ playData, authorId, author, levels: [{ id, map, updatedAt, copiedFrom }], maps }]
+var levelAuthorName = "";
+var levelWrite = Promise.resolve(); //the latest write to the database (the tests wait on it)
+
+function personList(pd)
+{
+	return (pd >= PLAY_DATA_PERSON && personLists[pd - PLAY_DATA_PERSON]) || null;
+}
+
+//your own list or somebody else's (not a built-in version)
+function isLevelList(pd)
+{
+	return pd == PLAY_DATA_USERDEF || personList(pd) != null;
+}
+
+function levelIndexById(levels, id)
+{
+	for(var i = 0; i < levels.length; i++) if(levels[i].id == id) return i;
+	return -1;
+}
+
+function packScores(list)
+{
+	var json = getStorage(STORAGE_PACK_SCORE + list.authorId);
+	var byId = json ? JSON.parse(json) : null;
+	return (byId && typeof byId == 'object' && !Array.isArray(byId)) ? byId : {};
+}
+
+//rows: LR.Cloud.levels(), by author name then position
+function loadLevelLists(me, rows)
+{
+	var byAuthor = {}, others = [];
+
+	levelAuthorName = me.name;
+	playDataNameUserDef = me.name + "'s Levels";
+	customItemInfo.name = " " + playDataNameUserDef + " ";
+
+	rows.forEach(function (r) {
+		var list = byAuthor[r.authorId];
+		if(!list) {
+			list = byAuthor[r.authorId] = { authorId: r.authorId, author: r.author, savedAt: r.updatedAt, levels: [] };
+			if(r.authorId != me.id) others.push(list);
+		}
+		if(r.updatedAt > list.savedAt) { list.author = r.author; list.savedAt = r.updatedAt; } //the name they last saved under
+		list.levels.push({ id: r.id, position: r.position, map: r.map, updatedAt: r.updatedAt, copiedFrom: r.copiedFrom });
+	});
+	Object.keys(byAuthor).forEach(function (id) {
+		byAuthor[id].levels.sort(function (a, b) { return a.position - b.position; });
+		if(!byAuthor[id].author) byAuthor[id].author = "Somebody";
+	});
+
+	var mine = (byAuthor[me.id] || { levels: [] }).levels;
+	editLevelData = mine.map(function (l) { return l.map; });
+	editLevelRefs = mine.map(function (l) { return { id: l.id, position: l.position, updatedAt: l.updatedAt, copiedFrom: l.copiedFrom }; });
+	editLevels = editLevelData.length;
+
+	others.sort(function (a, b) { return a.author.localeCompare(b.author) || (a.authorId < b.authorId ? -1 : 1); });
+	personLists = others.map(function (list, i) {
+		list.playData = PLAY_DATA_PERSON + i;
+		list.maps = list.levels.map(function (l) { return l.map; });
+		return list;
+	});
+}
+
+function levelWriteFailed(text)
+{
+	if(typeof showNote == 'function') showNote(text);
+}
+
+//Your level `level` (1-based) goes in the thrown away pile. The lists change at once.
+function delEditLevel(level)
 {
 	if(level > editLevels || level< 1) return false;
-	
-	var delId = editLevelInfo[level-1];
-	
-	editLevelInfo.splice(level-1,1); //delete id and shift others
-	editLevelInfo.push(delId); //put the deleted id to last of array
-	clearStorage(STORAGE_USER_LEVEL+("00"+(delId)).slice(-3));
+
+	var ref = editLevelRefs[level-1];
+	editLevelRefs.splice(level-1, 1);
+	editLevelData.splice(level-1, 1);
 	if(--editLevels <= 0) {
-		clearEditLevelInfo(); //no edit levels
 		clearStorage(STORAGE_USER_SCORE_INFO); //clear user score info
-		initEditLevelInfo();
 	} else {
-		setEditLevelInfo();
 		delUserLevelScore(level);
 	}
 
-	editLevelData.splice(level-1,1);
-	
+	if(ref.id) {
+		levelWrite = LR.Cloud.throwAway(ref.id).catch(function () {
+			levelWriteFailed("Couldn’t throw that level away. Check the internet and try again.");
+		});
+	}
 	return true;
 }
 
-function addEditLevel(levelMap) 
+//A new level at the end of your list. Resolves once the database has it; if it
+//can't, the list is as it was and it rejects.
+function addEditLevel(levelMap, copiedFrom)
 {
-	if(editLevels >= MAX_EDIT_LEVEL) return false;
-	setEditLevel(++editLevels, levelMap);
-	setEditLevelInfo();
-	
-	return true;
+	if(editLevels >= MAX_EDIT_LEVEL) return Promise.reject(new Error("Too many levels."));
+
+	var position = 1;
+	editLevelRefs.forEach(function (r) { if(r.position >= position) position = r.position + 1; });
+	var ref = { id: null, position: position, updatedAt: null, copiedFrom: copiedFrom || null };
+	editLevelRefs.push(ref);
+	editLevelData.push(levelMap);
+	editLevels++;
+
+	var saving = LR.Cloud.addLevel({ position: position, map: levelMap, authorName: levelAuthorName, copiedFrom: copiedFrom })
+	.then(function (row) {
+		ref.id = row.id;
+		ref.updatedAt = row.updatedAt;
+	}, function (e) {
+		var i = editLevelRefs.indexOf(ref);
+		if(i >= 0) {
+			editLevelRefs.splice(i, 1);
+			editLevelData.splice(i, 1);
+			editLevels--;
+		}
+		throw e;
+	});
+	levelWrite = saving.catch(function () {});
+	return saving;
 }
 
+//A new map for your level `level` (1-based). Resolves once saved; if it can't be,
+//the old map is put back and it rejects.
 function setEditLevel(level, levelMap)
 {
-	setStorage(STORAGE_USER_LEVEL+("00"+(editLevelInfo[level-1])).slice(-3), levelMap); 
+	var ref = editLevelRefs[level-1], oldMap = editLevelData[level-1];
+	if(!ref || !ref.id) return Promise.reject(new Error("That level isn’t saved yet."));
+
 	editLevelData[level-1] = levelMap;
-}
-
-function initEditLevelInfo()
-{
-	editLevels = 0;
-	editLevelInfo = [];
-	for(var i = 0; i < MAX_EDIT_LEVEL; i++) {
-		editLevelInfo[i] = i+1;
-	}	
-}
-
-function getEditLevelInfo()
-{
-	var infoJSON, levelMap;
-
-	if(editLevels >= 0) return; //just once
-	
-	infoJSON = getStorage(STORAGE_EDIT_INFO); 
-	editLevelData = [];
-	
-	if(infoJSON) {
-		var infoObj = JSON.parse(infoJSON);
-		editLevels = infoObj.no;
-		editLevelInfo = infoObj.id;
-	} else {
-		initEditLevelInfo();
-		if(getStorage(STORAGE_FIRST_PLAY) == null) {
-			createUserDefaultLevel(); //first time, create user default level
-		}
-	}
-	
-	for(var i = 0; i < editLevels; i++) {
-		levelMap = getStorage(STORAGE_USER_LEVEL + ("00"+(editLevelInfo[i])).slice(-3));
-		if(levelMap == null || levelMap.length !=  NO_OF_TILES_X * NO_OF_TILES_Y) {
-			debug("LOCAL STORAGE: get edit level map failed (" + i + ") !");
-			editLevels =i; 
-			break;
-		}
-		editLevelData[i] = levelMap;
-	}
-
-	curScore = 0;
-	curLevel = editLevels+1;
-	runnerLife = RUNNER_LIFE;
-}
-
-function setEditLevelInfo()
-{
-	var infoObj = { no:editLevels, id: editLevelInfo};
-	var infoJSON = JSON.stringify(infoObj);
-	
-	setStorage(STORAGE_EDIT_INFO, infoJSON); 
-}
-
-function clearEditLevelInfo()
-{
-	clearStorage(STORAGE_EDIT_INFO);
+	var saving = LR.Cloud.saveLevel(ref.id, levelMap).then(function (row) {
+		ref.updatedAt = row.updatedAt;
+	}, function (e) {
+		var i = editLevelRefs.indexOf(ref);
+		if(i >= 0 && editLevelData[i] === levelMap) editLevelData[i] = oldMap;
+		throw e;
+	});
+	levelWrite = saving.catch(function () {});
+	return saving;
 }
 
 function initNewLevelInfo(testInfo)
@@ -355,6 +433,7 @@ function initNewLevelInfo(testInfo)
 	testInfo.modified = 0;
 	testInfo.fromPlayData = -1;
 	testInfo.fromLevel = -1;
+	testInfo.fromLevelId = null;
 	for(var i = 0; i < NO_OF_TILES_X * NO_OF_TILES_Y; i++) 
 		testInfo.levelMap += " "; //empty map
 }
@@ -387,6 +466,7 @@ function getTestLevel(testInfo)
 		} else {
 			testInfo.fromPlayData  = testInfo.fromLevel  = -1;
 		}
+		testInfo.fromLevelId = infoObj.fromLevelId || null;
 
 		//BEGIN for debug ====================
 		var i = 0;
@@ -421,7 +501,8 @@ function setTestLevel(testInfo)
 					map: testInfo.levelMap, 
 					pass: testInfo.pass, 
 					fromPlayData: testInfo.fromPlayData,
-					fromLevel: testInfo.fromLevel
+					fromLevel: testInfo.fromLevel,
+					fromLevelId: testInfo.fromLevelId || null //copied from this level (loderunner_level id)
 				  };
 	var infoJSON = JSON.stringify(infoObj);
 	
@@ -431,29 +512,6 @@ function setTestLevel(testInfo)
 function clearTestLevel()
 {
 	clearStorage(STORAGE_TEST_LEVEL);
-}
-
-function createUserDefaultLevel()
-{
-	var myDefaultLevel =    //Double Happy 2014/05/25
-		"0-------- ------- ---------0" +
-		"H     &  #   $   #         H" +
-		"H     #######S#######      H" +
-		"H      $ #       # $       H" +
-		"H     @@@#@@@S@@@#@@@      H" +
-		"H        #       #         H" +
-		"H     ####### #######      H" +
-		"H     #  $  # #  $  #      H" +
-		"H     #@@#### ####@@#      H" +
-		"H        X       X         H" +
-		"H     @@@#@@@X@@@#@@@      H" +
-		"H        #       #         H" +
-		"H     ####### #######      H" +
-		"H     #  $  # #  $  #      H" +
-		"H     ####### #######      H" +
-		"H        #       #         H";		
-	
-	addEditLevel(myDefaultLevel);
 }
 
 //======================
@@ -564,43 +622,6 @@ function getUid()
 function setUid(uid)
 {
 	setStorage(STORAGE_UID, uid); 	
-}
-
-//=========================
-// for debug only 
-//=========================
-function genUserLevel(levels)
-{
-	var levelMap = 
-		"                    H       " +
-		"                   &H       " +
-		"                   ##       " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " +
-		"                            " ;
-	getEditLevelInfo();
-	while(editLevels > 0) delEditLevel(1); //clear all user level
-	
-	for(var i = 1; i <= levels; i++) {
-		var tmpMap = levelMap;
-		var no = i%5;
-		var str = "##########";
-		for(var j = 0; j < no; j++) {
-			var index = (no+j*2)*NO_OF_TILES_X;
-			tmpMap = tmpMap.substr(0, index) + str + tmpMap.substr(index+str.length); 
-		}
-		addEditLevel(tmpMap);
-	}
 }
 
 //=======================================
