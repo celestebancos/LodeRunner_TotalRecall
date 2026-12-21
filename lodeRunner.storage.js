@@ -286,7 +286,7 @@ var STORAGE_PACK_SCORE = "loderunner_packScore_"; //+ author id: { <level id>: b
 
 var editLevelData = [], editLevels = -1, editLevelRefs = [];
 var personLists = []; //[{ playData, authorId, author, levels: [{ id, map, updatedAt, copiedFrom }], maps }]
-var levelAuthorName = "";
+var levelAuthorName = "", levelAuthorId = null; //who is signed in
 var levelWrite = Promise.resolve(); //the latest write to the database (the tests wait on it)
 
 function personList(pd)
@@ -319,6 +319,7 @@ function loadLevelLists(me, rows)
 	var byAuthor = {}, others = [];
 
 	levelAuthorName = me.name;
+	levelAuthorId = me.id;
 	playDataNameUserDef = me.name + "'s Levels";
 	customItemInfo.name = " " + playDataNameUserDef + " ";
 
@@ -591,20 +592,15 @@ function setThemeMode(themeName)
 }
 
 //===================
-// player name
+// player name: the signed-in name (nobody types one)
 //===================
 function getPlayerName()
 {
-	var name;
-	if((name = getStorage(STORAGE_PLAYER_NAME)) == null)	{
-		name = "";
-	}
-	return name;
+	return levelAuthorName;
 }
 
 function setPlayerName(name)
 {
-	setStorage(STORAGE_PLAYER_NAME, name); 	
 }
 
 //===================
@@ -640,6 +636,7 @@ function setStorage(key, value)
 {
 	if(storagePrefix && typeof(window.localStorage) != 'undefined'){
 		window.localStorage.setItem(storagePrefix + key,value);
+		syncChanged(key);
 	}
 }
 
@@ -656,5 +653,101 @@ function clearStorage(key)
 {
 	if(storagePrefix && typeof(window.localStorage) != 'undefined'){
 		window.localStorage.removeItem(storagePrefix + key);
+		syncChanged(key);
 	}
+}
+
+//=====================================================================
+// Sync: every synced key (isSyncedKey) follows the account between computers
+// through its one loderunner_save row (LR.Cloud.loadSave / pushSave).
+// Last writer wins; localStorage stays the copy the game reads.
+//   pullSave: afterSignIn step (3). A row we haven't seen replaces the local
+//     synced keys; else local changes are pushed.
+//   A synced change pushes after SYNC_QUIET_MS of quiet, and at once when the
+//     page is hidden. A failed push waits for the next change.
+// Local only (written with localStorage directly, never synced):
+//   loderunner__syncedAt: updated_at of the row last pulled or pushed;
+//   loderunner__syncDirty: "1" while there are changes the row hasn't got.
+//=====================================================================
+var SYNC_STAMP = "loderunner__syncedAt", SYNC_DIRTY = "loderunner__syncDirty";
+var SYNC_QUIET_MS = 3000;
+var syncOn = false, syncTimer = null, syncChanges = 0, syncPushing = null;
+var syncWrite = Promise.resolve(); //the latest pull or push (the tests wait on it)
+
+function isSyncedKey(key)
+{
+	return key.indexOf("loderunner_") == 0 && key.indexOf("loderunner__") != 0 &&
+		key.indexOf(STORAGE_USER_LEVEL) != 0 && key != STORAGE_EDIT_INFO &&
+		key.indexOf(STORAGE_HISCORE_INFO) != 0 && key != STORAGE_UID && key != STORAGE_PLAYER_NAME;
+}
+
+function syncGet(key) { return window.localStorage.getItem(storagePrefix + key); }
+function syncSet(key, value) { window.localStorage.setItem(storagePrefix + key, value); }
+function syncClear(key) { window.localStorage.removeItem(storagePrefix + key); }
+
+//this account's synced keys here, without the prefix
+function syncedKeys()
+{
+	var keys = [], ls = window.localStorage;
+	for(var i = 0; i < ls.length; i++) {
+		var k = ls.key(i);
+		if(k && k.indexOf(storagePrefix) == 0 && isSyncedKey(k.slice(storagePrefix.length))) {
+			keys.push(k.slice(storagePrefix.length));
+		}
+	}
+	return keys;
+}
+
+function pullSave()
+{
+	syncWrite = LR.Cloud.loadSave(levelAuthorId).then(function (row) {
+		if(row && row.updatedAt != syncGet(SYNC_STAMP)) { //written somewhere else since
+			syncedKeys().forEach(syncClear);
+			Object.keys(row.data).forEach(function (k) {
+				if(isSyncedKey(k) && typeof row.data[k] == 'string') syncSet(k, row.data[k]);
+			});
+			syncSet(SYNC_STAMP, row.updatedAt);
+			syncClear(SYNC_DIRTY);
+		} else if(!row && syncedKeys().length) {
+			syncSet(SYNC_DIRTY, "1"); //saved here before there were rows
+		}
+		return true;
+	}, function () { return false; }).then(function (pulled) {
+		if(!syncOn) {
+			syncOn = true;
+			document.addEventListener('visibilitychange', function () {
+				if(document.visibilityState == 'hidden') pushSave();
+			});
+		}
+		if(pulled) pushSave(); //not knowing the row, wait for the next change
+	});
+	return syncWrite;
+}
+
+function syncChanged(key)
+{
+	if(!syncOn || !isSyncedKey(key)) return;
+	syncChanges++;
+	syncSet(SYNC_DIRTY, "1");
+	clearTimeout(syncTimer);
+	syncTimer = setTimeout(pushSave, SYNC_QUIET_MS);
+}
+
+function pushSave()
+{
+	clearTimeout(syncTimer);
+	syncTimer = null;
+	if(syncPushing) return syncPushing.then(pushSave);
+	if(!storagePrefix || syncGet(SYNC_DIRTY) != "1") return Promise.resolve();
+
+	var changes = syncChanges, data = {};
+	syncedKeys().forEach(function (k) { data[k] = syncGet(k); });
+	syncPushing = LR.Cloud.pushSave(data).then(function (updatedAt) {
+		syncSet(SYNC_STAMP, updatedAt);
+		if(changes == syncChanges) syncClear(SYNC_DIRTY);
+	}, function () {}).then(function () {
+		syncPushing = null;
+	});
+	syncWrite = syncPushing;
+	return syncPushing;
 }

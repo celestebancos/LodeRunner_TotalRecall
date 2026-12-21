@@ -5,7 +5,7 @@
 - `index.html` loads the import map, `cloud.js`, the async module `cloud-client.mjs`, then every game script in a fixed order (level data, storage, defs, game logic, UI, `main`, `signin`); `<body onload="boot()">` starts it.
 - Boot: `boot()` (`lodeRunner.signin.js`) runs `initScreen()`, then the sign-in card; once signed in and allowed, `afterSignIn(me)` sets the storage prefix and calls the game's `init()` (`lodeRunner.main.js`). Its step order is fixed in `docs/plans/WEB_PLAN.md` Part 2. Signing out or another account signing in reloads.
 - `lodeRunner.main.js` holds the game loop, level load/play state (`curLevel`, `playMode`, `levelData`).
-- `lodeRunner.storage.js` owns all saving: localStorage for play info, best scores, settings; every key goes through `setStorage` / `getStorage` / `clearStorage`, prefixed `<userId>:` (`setStoragePrefix`); no prefix → nothing read or written. Levels live in the database: `loadLevelLists` (boot step 4) fills your list (`PLAY_DATA_USERDEF` 999: `editLevelData`, `editLevelRefs`) and everybody else's (`personLists`, `playData` 1001+ per page load, play only); `addEditLevel` / `setEditLevel` / `delEditLevel` write through `LR.Cloud`.
+- `lodeRunner.storage.js` owns all saving: localStorage for play info, best scores, settings; every key goes through `setStorage` / `getStorage` / `clearStorage`, prefixed `<userId>:` (`setStoragePrefix`); no prefix → nothing read or written. Levels live in the database: `loadLevelLists` (boot step 4) fills your list (`PLAY_DATA_USERDEF` 999: `editLevelData`, `editLevelRefs`) and everybody else's (`personLists`, `playData` 1001+ per page load, play only); `addEditLevel` / `setEditLevel` / `delEditLevel` write through `LR.Cloud`. Sync: every synced key (`isSyncedKey`) also lives in the account's `loderunner_save` row: `pullSave` (boot step 3) takes a row it hasn't seen (stamp `loderunner__syncedAt`), `setStorage` / `clearStorage` push after 3 s quiet or when the page hides (`pushSave`); last writer wins.
 - Cloud code (Supabase) only in `cloud.js` (global `LR.Cloud`) and `cloud-client.mjs`.
 - Built-in level data lives in `lodeRunner.v.*.js` (one array of level strings per game version).
 - Dev server: `npm start` (http-server, port 8081). Tests: `npm test` (Node, `tools/test-*.js`); CI `.github/workflows/tests.yml`.
@@ -13,7 +13,7 @@
 
 ## Files
 - `index.html`: page shell, one `<canvas id="canvas">`, ordered script tags, sign-in card `#who` and name `#me` (HTML + inline CSS).
-- `cloud.js`: `LR.Cloud`: `attach`, `failed`, `ready`, `me`, `current`, `signIn`, `signOut`, `onChange`, `watchAccess` (game `loderunner`), `hasAccess`; levels: `levels`, `addLevel`, `saveLevel`, `throwAway`. Port of Mazeworks' `js/cloud.js`.
+- `cloud.js`: `LR.Cloud`: `attach`, `failed`, `ready`, `me`, `current`, `signIn`, `signOut`, `onChange`, `watchAccess` (game `loderunner`), `hasAccess`; levels: `levels`, `addLevel`, `saveLevel`, `throwAway`; `hiScores`, `addHiScore`; sync row: `loadSave`, `pushSave`. Port of Mazeworks' `js/cloud.js`.
 - `cloud-client.mjs`: makes the Supabase client (esm.sh, shared `claudiu.win` cookie) and hands it to `LR.Cloud.attach`.
 - `lodeRunner.signin.js`: `boot()`, `findOutWho`, `afterSignIn`, the card's faces (`wait` / `form` / `offline`), the name (bottom left, in the `NAME_BAR_Y` strip below the canvas) and its Sign out menu, `showNote` (`#note`: a save that didn't work).
 - `lodeRunner.main.js`: `initScreen()` (canvas only), `init()` (the game, after sign-in), game loop/tick, level start/finish/die, speed, play modes, canvas scaling.
@@ -27,7 +27,7 @@
 - `lodeRunner.menu.js`: main menu, dialogs, level selection, help menus, key handler save/restore. Version menu = built-ins, your list, others' lists (`menuIdToPlayData` / `playData2GameVersionMenuId`); `menuDialog` shrinks items to fit a long list.
 - `lodeRunner.iconClass.js`: clickable canvas icon classes (menu, select, demo, share, link, sound, repeat, info).
 - `lodeRunner.info.js`: per-version info/help text and play-mode descriptions.
-- `lodeRunner.hiscore.js`: high score table and player-name input.
+- `lodeRunner.hiscore.js`: family high scores (`loderunner_hiscore`, board `v<playData>` / `u:<author id>`, `hiScoreBoard`), `showScoreTable` (loads the top 10, adds a qualifying score under the signed-in name, no name entry).
 - `lodeRunner.demo.js`: demo/auto-demo playback of recorded action lists.
 - `lodeRunner.demoData1.js`, `lodeRunner.demoData2.js`: recorded demo action data.
 - `lodeRunner.wData.js`: user id plus world "fast demo" recordings (data from upstream site).
@@ -51,6 +51,9 @@
 	- `tools/check-sign-in.js`: browser check of sign-in (not in `npm test`; needs Chrome and esm.sh): `node tools/check-sign-in.js [shots folder]`.
 	- `tools/test-levels.js`: level lists in `lodeRunner.storage.js` + `cloud.js` in a `vm` context against the fake cloud (in `npm test`).
 	- `tools/check-levels.js`: browser check of levels (make, see as somebody else, play, version menu fit); like `check-sign-in.js`.
+	- `tools/vm-game.js`: `game(cloud, who, { storage, files, stubs, sync })`: the storage code in a `vm` context, signed in as afterSignIn does; `makeStorage()` (one per "computer"). Used by the `test-*` files below and `test-levels.js`.
+	- `tools/test-sync.js`, `tools/test-hiscore.js`: sync between two computers; high score boards and the score table (in `npm test`).
+	- `tools/check-scores.js`: browser check of sync and a score landing on its board; like `check-sign-in.js`.
 - `supabase/migrations/`: `loderunner_level`, `loderunner_hiscore`, `loderunner_save` tables, RLS, RPCs `loderunner_throw_away` / `loderunner_restore`.
 - `supabase/checks/loderunner-access.sql`: rolled-back RLS proof, run with `execute_sql`; must end `ALL PASS`.
 - `level_map_scratch_pad`: plain-text scratch grid for drawing level maps.
