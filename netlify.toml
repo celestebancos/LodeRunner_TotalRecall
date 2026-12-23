@@ -1,0 +1,22 @@
+# How Netlify puts the game online, on every push to master.
+
+# Nothing is built: the game's own files are copied, so that tools/ (disk images,
+# an .exe) and the notes stay off the site. A new file or folder the game needs
+# at the top of the repo has to be added here (tools/test-netlify.js checks).
+[build]
+  command = "mkdir -p dist && cp -r index.html *.js *.mjs lodeRunner.ico loderunner.webmanifest lib image sound cursor dist/"
+  publish = "dist"
+
+# Browsers ask every time whether there is a newer version.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Celeste's old site builds this same repo, so this rule sends its visitors on.
+# It does nothing on the new site, which doesn't answer to that name.
+[[redirects]]
+  from = "https://loderunnerwebgame.netlify.app/*"
+  to = "https://loderunner.claudiu.win/:splat"
+  status = 301
+  force = true

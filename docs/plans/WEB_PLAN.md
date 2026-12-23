@@ -1,6 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 5 done (PR #7). Next: Part 6.
+**Status:** Part 6 in progress (branch `web-6`).
 (Each part updates this line when it starts and when it ends.)
 
 ## Goal
