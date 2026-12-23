@@ -1,6 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 6 in progress (branch `web-6`).
+**Status:** Part 6 live (PR #8), waiting only for the user's real-account checks. Next: Part 7, once the kid laptop is reachable.
 (Each part updates this line when it starts and when it ends.)
 
 ## Goal
@@ -242,13 +242,16 @@ Done when: all three extras work in the headless checks. PR; merge.
 - [x] `loderunner.webmanifest` (name "Lode Runner", icon from `image/lodeRunner.png` (or the `.ico` if it's the only square one), `start_url` / `scope` `/`, `display: standalone`), linked from `index.html`.
 	- As built: `image/lodeRunner.png` isn't square and the `.ico` is only 32×32 (too small to install), so `tools/make-icons.js` scales the `.ico` to `image/icon-192.png` / `icon-512.png` with hard pixel edges. The page title is now "Lode Runner".
 - [x] `netlify.toml`: command copies the runtime files (`index.html`, root `*.js` and `*.mjs`, `lib`, `image`, `sound`, `cursor`, `lodeRunner.ico`, the manifest) into `dist/`; publish `dist`; `Cache-Control: no-cache` on `/*`. Redirect: `from = "https://loderunnerwebgame.netlify.app/*"`, `to = "https://loderunner.claudiu.win/:splat"`, `status = 301`, `force = true`. `tools/test-netlify.js` (Half Baked's port, in `npm test`): every path `index.html` or the manifest names is in the copy list.
-- [ ] Netlify site `bancos-loderunner` (Netlify connector, else CLI), linked to `celestebancos/LodeRunner_TotalRecall` `master` with `netlify api updateSite` (installation 64440961, `allowed_branches: ["master"]`). Turn off `built_with_badge_enabled`, rebuild.
-- [ ] DNS: tell the user the record (`CNAME loderunner → bancos-loderunner.netlify.app`, DNS only, TTL auto, zone `claudiu.win`, id `ff186a55c3b5410ea92b9981f07c1a79`) and add it with the Cloudflare connector after a yes. `custom_domain` via `updateSite`; certificate via `provisionSiteTLSCertificate`. Confirm HTTPS 200 and http → https 301.
+- [x] Netlify site `bancos-loderunner` (Netlify connector, else CLI), linked to `celestebancos/LodeRunner_TotalRecall` `master` with `netlify api updateSite` (installation 64440961, `allowed_branches: ["master"]`). Turn off `built_with_badge_enabled`, rebuild.
+	- As built: id `163a4efb-7df4-4ed5-a7de-ef8a9e908cff`, team `claudiubancos`; made with `netlify api createSiteInTeam`. PRs get a deploy preview on this site too.
+- [x] DNS: tell the user the record (`CNAME loderunner → bancos-loderunner.netlify.app`, DNS only, TTL auto, zone `claudiu.win`, id `ff186a55c3b5410ea92b9981f07c1a79`) and add it with the Cloudflare connector after a yes. `custom_domain` via `updateSite`; certificate via `provisionSiteTLSCertificate`. Confirm HTTPS 200 and http → https 301.
+	- As built: done before merging, since the redirect takes over the old address the moment `master` has it. The certificate took about ten minutes. While waiting, the branch's preview deploy was published on the new site (`restoreSiteDeploy`); the merge replaced it.
 - [x] `personal-admin-panel/src/games.ts`: add `{ key: "loderunner", name: "Lode Runner" }`; follow that repo's `CLAUDE.md` (its browser test counts the switches).
 	- As built: `071f4ca` on its `main`. Five columns overflowed a 375 px phone, so under 480 px the game names stand upright and the switches are 44 px wide; its browser test expects 18 switches.
-- [ ] Kids' links: `update public.links_link set url = 'https://loderunner.claudiu.win/', title = 'Lode Runner' where title = 'Lode Runner Web Game'` (show the user the statement first); same change in `kids-links-website/data/links.js` and `supabase/seed/links.sql`, committed there, not pushed.
+- [x] Kids' links: `update public.links_link set url = 'https://loderunner.claudiu.win/', title = 'Lode Runner' where title = 'Lode Runner Web Game'` (show the user the statement first); same change in `kids-links-website/data/links.js` and `supabase/seed/links.sql`, committed there, not pushed.
 - [x] README: play link → `https://loderunner.claudiu.win`; add *Playing it* (address, sign in, install from Edge) and *Running it locally* (`npm start`, check tools, pretend Supabase) near the top; the rest of the upstream README stays.
-- [ ] Claude's live check: signed out on the new address at 1280×720 and 1024×640 (card centred, nothing overflows, manifest loads, no page errors); the old address redirects; `tools/` and `README.md` 404.
+- [x] Claude's live check: signed out on the new address at 1280×720 and 1024×640 (card centred, nothing overflows, manifest loads, no page errors); the old address redirects; `tools/` and `README.md` 404.
+	- As built: `tools/check-live.js`, all ok (also: Chrome finds it installable, `?level=` survives the redirect).
 - [ ] The user's real-account checks (see *Only the user can do*).
 
 Done when: live at the address and the user's checks pass. PR; merge.
