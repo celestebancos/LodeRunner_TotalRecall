@@ -9,6 +9,7 @@
 - Cloud code (Supabase) only in `cloud.js` (global `LR.Cloud`) and `cloud-client.mjs`.
 - Built-in level data lives in `lodeRunner.v.*.js` (one array of level strings per game version).
 - Dev server: `npm start` (http-server, port 8081). Tests: `npm test` (Node, `tools/test-*.js`); CI `.github/workflows/tests.yml`.
+- Live at `https://loderunner.claudiu.win`: Netlify site `bancos-loderunner` builds `master` on every push (`netlify.toml` copies the runtime files into `dist/`). Celeste's old site (`loderunnerwebgame.netlify.app`) builds the same repo and redirects there. DNS: Cloudflare, `claudiu.win`.
 - Moving to the web with family sign-in and Supabase storage: `docs/plans/WEB_PLAN.md`.
 
 ## Files
@@ -55,9 +56,14 @@
 	- `tools/vm-game.js`: `game(cloud, who, { storage, files, stubs, sync })`: the storage code in a `vm` context, signed in as afterSignIn does; `makeStorage()` (one per "computer"). Used by the `test-*` files below and `test-levels.js`.
 	- `tools/test-sync.js`, `tools/test-hiscore.js`: sync between two computers; high score boards and the score table (in `npm test`).
 	- `tools/check-scores.js`: browser check of sync and a score landing on its board; like `check-sign-in.js`.
+	- `tools/test-netlify.js`: every file `index.html`, the manifest or a script names is in `netlify.toml`'s copy list (in `npm test`).
+	- `tools/check-live.js`: the live site signed out: card, manifest, redirects, hidden files (needs Chrome and the internet).
+	- `tools/make-icons.js`: `image/icon-192.png` / `icon-512.png` from `lodeRunner.ico`.
 - `supabase/migrations/`: `loderunner_level`, `loderunner_hiscore`, `loderunner_save` tables, RLS, RPCs `loderunner_throw_away` / `loderunner_restore`.
 - `supabase/checks/loderunner-access.sql`: rolled-back RLS proof, run with `execute_sql`; must end `ALL PASS`.
 - `level_map_scratch_pad`: plain-text scratch grid for drawing level maps.
 - `docs/`: this file, `plans/` (plans), `MAYBE_SOMEDAY.md`.
 - `lodeRunner.ico`: favicon.
+- `loderunner.webmanifest`: lets Edge / Chrome install the game as an app.
+- `netlify.toml`: what goes online, no-cache header, old address → new. A new top-level file or folder the game needs goes in its copy list.
 - `package.json`: `start` (http-server, dev dependency) and `test` scripts.
