@@ -1,8 +1,8 @@
 # Runs `npm test` on a clean machine every time a pull request is opened or
 # anything lands on master. Copied from Half Baked's Tests check.
 #
-# Nothing to install: the game is plain files a browser opens, and the tests
-# need only Node.
+# The game itself is plain files a browser opens. Installing is only for the
+# import tool's test (tools/test-import.js needs classic-level and snappyjs).
 #
 # Docs-only changes (*.md, docs/) don't run it at all.
 # Pushes to a branch don't trigger it on their own: the pull request does.
@@ -33,6 +33,8 @@ jobs:
       # loop reports only its last iteration.
       - name: Every file parses
         run: for f in *.js *.mjs tools/*.js; do [ -e "$f" ] || continue; node --check "$f" || exit 1; done
+
+      - run: npm ci --no-audit --no-fund
 
       - name: npm test
         run: npm test

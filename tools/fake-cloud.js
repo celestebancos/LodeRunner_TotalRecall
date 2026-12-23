@@ -2,7 +2,7 @@
 // An in-memory stand-in for the supabase-js client, for the Node tests. It mimics the loderunner_ tables of
 // supabase/migrations/20261220213318_loderunner.sql (defaults, triggers, column grants, row security, check
 // constraints, RPCs) and only the slice of supabase-js that the game uses; anything else throws.
-// Spec: docs/plans/WEB_PLAN.md, Data and Part 2.
+// Spec: docs/plans/completed-plans/WEB_PLAN.md, Data and Part 2.
 //
 //   const cloud = makeFakeCloud({ users: PEOPLE });   // or [{ id, name, role, blocked? }]
 //   cloud.signInAs(PEOPLE[0].id);                      // signInAs() with nothing signs out

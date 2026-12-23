@@ -1,5 +1,5 @@
 /* High scores and sync, in a real browser, against a pretend Supabase
- * (docs/plans/WEB_PLAN.md Part 4).
+ * (docs/plans/completed-plans/WEB_PLAN.md Part 4).
  *
  *   node tools/check-scores.js [folder for screenshots]
  *
