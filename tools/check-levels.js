@@ -1,5 +1,5 @@
 /* Levels in the database, in a real browser, against a pretend Supabase
- * (docs/plans/WEB_PLAN.md Part 3).
+ * (docs/plans/completed-plans/WEB_PLAN.md Part 3).
  *
  *   node tools/check-levels.js [folder for screenshots]
  *

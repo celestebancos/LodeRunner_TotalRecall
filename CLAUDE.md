@@ -25,4 +25,4 @@
   run it only after a migration that changes who can do what, and ask first.
 - `old-saves/` (gitignored) holds kids' names from old browser saves: never
   commit it.
-- Plan in progress: `docs/plans/WEB_PLAN.md`.
+- How it went on the web, with the reasons: `docs/plans/completed-plans/WEB_PLAN.md`.

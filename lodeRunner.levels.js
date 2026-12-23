@@ -1,5 +1,5 @@
 /* lodeRunner.levels.js: extras around the family's levels, in HTML over the game
- * (docs/plans/WEB_PLAN.md Part 5).
+ * (docs/plans/completed-plans/WEB_PLAN.md Part 5).
  *
  *   ?level=<id>: readLevelLink (afterSignIn, once the lists are loaded) finds it;
  *     the first start (selectGame) opens it in its list's Play Mode (openLevelLink).

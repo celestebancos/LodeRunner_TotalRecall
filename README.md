@@ -21,7 +21,7 @@ npm start
 
 then open `http://127.0.0.1:8081/`. There is no build step: the files here are what runs.
 
-Locally it talks to the real family database, so you sign in with a real account. The browser checks (`node tools/check-sign-in.js`, `check-levels.js`, `check-scores.js`) instead run headless Chrome against a pretend Supabase with made-up accounts (`tools/pretend-supabase.js`), so nothing is saved for real. `npm test` runs the tests.
+Locally it talks to the real family database, so you sign in with a real account. The browser checks (`node tools/check-sign-in.js`, `check-levels.js`, `check-scores.js`) instead run headless Chrome against a pretend Supabase with made-up accounts (`tools/pretend-supabase.js`), so nothing is saved for real. `npm test` runs the tests. `node tools/import-levels.js` brought the old custom levels over from the browsers they were made in.
 
 ## About the game
 

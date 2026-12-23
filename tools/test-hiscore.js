@@ -1,5 +1,5 @@
 'use strict';
-// Family high scores (docs/plans/WEB_PLAN.md Part 4): lodeRunner.hiscore.js with lodeRunner.storage.js and
+// Family high scores (docs/plans/completed-plans/WEB_PLAN.md Part 4): lodeRunner.hiscore.js with lodeRunner.storage.js and
 // cloud.js in a vm, drawing stubbed, fake cloud. `node tools/test-hiscore.js`.
 
 const assert = require('assert');

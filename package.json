@@ -4,11 +4,13 @@
   "private": true,
   "description": "The family's Lode Runner (a fork of SimonHung's Lode Runner - Total Recall), with custom levels, high scores and saves in the family Supabase project.",
   "devDependencies": {
-    "http-server": "^0.12.3"
+    "classic-level": "^3.0.0",
+    "http-server": "^0.12.3",
+    "snappyjs": "^0.7.0"
   },
   "scripts": {
     "start": "http-server -c-1 -p 8081",
-    "test": "node tools/test-migration.js && node tools/test-fake-cloud.js && node tools/test-levels.js && node tools/test-sync.js && node tools/test-hiscore.js && node tools/test-netlify.js"
+    "test": "node tools/test-migration.js && node tools/test-fake-cloud.js && node tools/test-levels.js && node tools/test-sync.js && node tools/test-hiscore.js && node tools/test-netlify.js && node tools/test-import.js"
   },
   "repository": {
     "type": "git",

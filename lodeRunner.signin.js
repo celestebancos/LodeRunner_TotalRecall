@@ -35,7 +35,7 @@ function findOutWho()
 
 /**
  * Start the game for `me`. The order is fixed for the whole web plan
- * (docs/plans/WEB_PLAN.md, Part 2); later parts add their steps where marked.
+ * (docs/plans/completed-plans/WEB_PLAN.md, Part 2); later parts add their steps where marked.
  */
 function afterSignIn(me)
 {

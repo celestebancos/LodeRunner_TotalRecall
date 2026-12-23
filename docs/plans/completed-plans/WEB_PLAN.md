@@ -1,7 +1,6 @@
 # Lode Runner on the web (Supabase + Netlify)
 
-**Status:** Part 6 live (PR #8), waiting only for the user's real-account checks. Next: Part 7, once the kid laptop is reachable.
-(Each part updates this line when it starts and when it ends.)
+**Done 2026-12-23.** Live, old levels imported. The user's real-account checks (Part 6) are left as a TODO.md item.
 
 ## Goal
 
@@ -127,7 +126,7 @@ Chrome/Edge keep `localStorage` in `%LOCALAPPDATA%\{Google\Chrome|Microsoft\Edge
 
 ## Part 1: Repo tidy, database, Tests check
 
-**Who:** Opus; `docs/ARCHITECTURE.md` by Sonnet (low). **Inherits:** nothing. Start from `master`: `git checkout master && git pull`, branch `web-1`. This plan, `TODO.md` and `docs/MAYBE_SOMEDAY.md` were written on `claudiu-url-sharing`; bring them over with `git checkout origin/claudiu-url-sharing -- docs/plans/WEB_PLAN.md TODO.md docs/MAYBE_SOMEDAY.md`.
+**Who:** Opus; `docs/ARCHITECTURE.md` by Sonnet (low). **Inherits:** nothing. Start from `master`: `git checkout master && git pull`, branch `web-1`. This plan, `TODO.md` and `docs/MAYBE_SOMEDAY.md` were written on `claudiu-url-sharing`; bring them over with `git checkout origin/claudiu-url-sharing -- docs/plans/completed-plans/WEB_PLAN.md TODO.md docs/MAYBE_SOMEDAY.md`.
 
 - [x] `git rm -r --cached node_modules`; `.gitignore` with `node_modules/`, `.env`, `dist/`, and `old-saves/` with its comment (take the file from `claudiu-url-sharing` and add to it; until then the untracked `old-saves/` shows in `git status` on `master`: never commit it). Move `http-server` to `devDependencies`. `package.json` `test` chains each suite with `&&` as Half Baked's does; each part appends its new `tools/test-*.js` there. This part: `node tools/test-migration.js`.
 - [x] `CLAUDE.md`: git rule (Half Baked's wording, branch `master`); docs-only rule: when a change touches only `*.md` / `docs/`, don't run `npm test` (CI skips it through `paths-ignore`); "before pushing: `npm test`"; game is classic scripts on globals; cloud code only in `cloud.js` / `cloud-client.mjs`; no secret key; read `docs/ARCHITECTURE.md`.
@@ -260,14 +259,17 @@ Done when: live at the address and the user's checks pass. PR; merge.
 
 **Who:** Opus. **Inherits:** Parts 1–6. Run when the user says the kid laptop is reachable (the user starting this part is the go-ahead).
 
-- [ ] `tools/import-levels.js` (dev dependencies `classic-level`, `snappyjs`), built from *Import*:
+- [x] `tools/import-levels.js` (dev dependencies `classic-level`, `snappyjs`), built from *Import*:
 	- `scan <User Data folder>...` walks every profile's `Local Storage/leveldb`, copies it to a temp folder, reads live entries and leftovers (`.ldb` and `.log`), writes one dump per profile into `old-saves/` (same JSON shape as the existing dumps).
 	- `plan <dump>...` builds level lists per (source, origin): live list in `editInfo` order, then leftover levels not in it ("deleted earlier"); drops the unedited default level and exact duplicates; prints source, origin, player name, live / deleted counts, then the lists with a 28×16 text picture of each deleted level so the user can choose.
 	- `write --people <file> --map "<source>|<origin>=<display name>"... [--restore <level keys>] --token <file>` inserts through the temp function, appending after the account's existing levels, in list order; deleted-earlier levels go in thrown away unless named in `--restore`. Idempotent: an identical map by that author is "already there".
-- [ ] Sources: this computer (`%LOCALAPPDATA%\Google\Chrome\User Data`, `...\Microsoft\Edge\User Data`), `\\CELESTE-DESKTOP\Users\celes\AppData\Local\{Google\Chrome,Microsoft\Edge}\User Data`, `\\CELESTE-DESKTOP\Users\Celeste\...`, and the kid laptop's users (path from the user, e.g. `\\KID-LAPTOP\C$\Users\<name>\AppData\Local\...`). Also feed in the 2026-12-19 dumps, in case leftovers have since been compacted away.
-- [ ] Temporary function `loderunner_import_level(token text, author uuid, author_name text, map text, thrown_away boolean) returns text` via `execute_sql` (not a migration), `security definer`, `set search_path = ''`, executable by `anon` only, token checked against a SHA-256 written into the function, `author` must be in `family_member`. Created just before `write`, dropped right after; confirm gone. Token only in the scratchpad.
-- [ ] Dry run → the user maps sources to accounts and picks deleted levels to restore → `write` → second run adds nothing. `family_member` names fetched with the connector into the scratchpad as the `--people` file.
-- [ ] Docs: `docs/ARCHITECTURE.md` updated for every file this plan added; `README.md` *Running it locally* names the import tool in one line.
+	- As built: also `make-token <file>`. Live = the newest entry (by sequence) is a value; `classic-level` cross-checks that nothing live was missed. `plan` / `write` also list the editor's unfinished level and earlier saves in the same slot, left out unless `--restore`d. `--map "…=-"` leaves a list out. Dumps are named by source and date, so the 2026-12-19 ones stay. In Git Bash set `MSYS_NO_PATHCONV=1`, or it rewrites the backslashes in list names. `tools/test-import.js` (in `npm test`) checks the reading; the Tests check now runs `npm ci` for it.
+- [x] Sources: this computer (`%LOCALAPPDATA%\Google\Chrome\User Data`, `...\Microsoft\Edge\User Data`), `\\CELESTE-DESKTOP\Users\celes\AppData\Local\{Google\Chrome,Microsoft\Edge}\User Data`, `\\CELESTE-DESKTOP\Users\Celeste\...`, and the kid laptop's users (path from the user, e.g. `\\KID-LAPTOP\C$\Users\<name>\AppData\Local\...`). Also feed in the 2026-12-19 dumps, in case leftovers have since been compacted away.
+	- As built: the laptop's `C$` is refused, but its `Users` share works (`\\KID-LAPTOP\Users\<name>`). Three of the four accounts there had levels, all in Edge. The user ruled out this computer's other Windows account.
+- [x] Temporary function `loderunner_import_level(token text, author uuid, author_name text, map text, thrown_away boolean) returns text` via `execute_sql` (not a migration), `security definer`, `set search_path = ''`, executable by `anon` only, token checked against a SHA-256 written into the function, `author` must be in `family_member`. Created just before `write`, dropped right after; confirm gone. Token only in the scratchpad.
+- [x] Dry run → the user maps sources to accounts and picks deleted levels to restore → `write` → second run adds nothing. `family_member` names fetched with the connector into the scratchpad as the `--people` file.
+	- As built: 6 lists, 5 accounts, 51 levels, all live (the user restored all 7 deleted ones and 2 of the 3 unfinished ones). Second run: 51 already there. Function dropped, confirmed gone.
+- [x] Docs: `docs/ARCHITECTURE.md` updated for every file this plan added; `README.md` *Running it locally* names the import tool in one line.
 
 Done when: every old level is in the database under the right account. PR; merge. Then finish the plan (see *How to run*).
 

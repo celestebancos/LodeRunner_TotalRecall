@@ -1,5 +1,5 @@
 'use strict';
-// Levels in the database (docs/plans/WEB_PLAN.md Part 3): lodeRunner.storage.js and cloud.js, run in a vm
+// Levels in the database (docs/plans/completed-plans/WEB_PLAN.md Part 3): lodeRunner.storage.js and cloud.js, run in a vm
 // context against tools/fake-cloud.js. Plain Node: `node tools/test-levels.js`.
 
 const assert = require('assert');

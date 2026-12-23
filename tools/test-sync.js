@@ -1,5 +1,5 @@
 'use strict';
-// Sync (docs/plans/WEB_PLAN.md Part 4): saved things follow the account between "computers" (one localStorage
+// Sync (docs/plans/completed-plans/WEB_PLAN.md Part 4): saved things follow the account between "computers" (one localStorage
 // each) through loderunner_save. lodeRunner.storage.js and cloud.js in a vm, fake cloud. `node tools/test-sync.js`.
 
 const assert = require('assert');

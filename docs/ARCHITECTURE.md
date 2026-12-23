@@ -3,14 +3,14 @@
 ## Big picture
 - Browser game, no build step: CreateJS (`lib/`) canvas rendering, classic `<script>` files sharing globals (no modules).
 - `index.html` loads the import map, `cloud.js`, the async module `cloud-client.mjs`, then every game script in a fixed order (level data, storage, defs, game logic, UI, `main`, `signin`); `<body onload="boot()">` starts it.
-- Boot: `boot()` (`lodeRunner.signin.js`) runs `initScreen()`, then the sign-in card; once signed in and allowed, `afterSignIn(me)` sets the storage prefix and calls the game's `init()` (`lodeRunner.main.js`). Its step order is fixed in `docs/plans/WEB_PLAN.md` Part 2. Signing out or another account signing in reloads.
+- Boot: `boot()` (`lodeRunner.signin.js`) runs `initScreen()`, then the sign-in card; once signed in and allowed, `afterSignIn(me)` sets the storage prefix and calls the game's `init()` (`lodeRunner.main.js`). Its step order is fixed in `docs/plans/completed-plans/WEB_PLAN.md` Part 2. Signing out or another account signing in reloads.
 - `lodeRunner.main.js` holds the game loop, level load/play state (`curLevel`, `playMode`, `levelData`).
 - `lodeRunner.storage.js` owns all saving: localStorage for play info, best scores, settings; every key goes through `setStorage` / `getStorage` / `clearStorage`, prefixed `<userId>:` (`setStoragePrefix`); no prefix → nothing read or written. Levels live in the database: `loadLevelLists` (boot step 4) fills your list (`PLAY_DATA_USERDEF` 999: `editLevelData`, `editLevelRefs`) and everybody else's (`personLists`, `playData` 1001+ per page load, play only); `addEditLevel` / `setEditLevel` / `delEditLevel` write through `LR.Cloud`. Sync: every synced key (`isSyncedKey`) also lives in the account's `loderunner_save` row: `pullSave` (boot step 3) takes a row it hasn't seen (stamp `loderunner__syncedAt`), `setStorage` / `clearStorage` push after 3 s quiet or when the page hides (`pushSave`); last writer wins.
 - Cloud code (Supabase) only in `cloud.js` (global `LR.Cloud`) and `cloud-client.mjs`.
 - Built-in level data lives in `lodeRunner.v.*.js` (one array of level strings per game version).
 - Dev server: `npm start` (http-server, port 8081). Tests: `npm test` (Node, `tools/test-*.js`); CI `.github/workflows/tests.yml`.
 - Live at `https://loderunner.claudiu.win`: Netlify site `bancos-loderunner` builds `master` on every push (`netlify.toml` copies the runtime files into `dist/`). Celeste's old site (`loderunnerwebgame.netlify.app`) builds the same repo and redirects there. DNS: Cloudflare, `claudiu.win`.
-- Moving to the web with family sign-in and Supabase storage: `docs/plans/WEB_PLAN.md`.
+- Moving to the web with family sign-in and Supabase storage: `docs/plans/completed-plans/WEB_PLAN.md`.
 
 ## Files
 - `index.html`: page shell, one `<canvas id="canvas">`, ordered script tags, sign-in card `#who`, name `#me` and its menu, `#note`, dialogs `#conflict` / `#thrown` (HTML + inline CSS).
@@ -58,6 +58,8 @@
 	- `tools/check-scores.js`: browser check of sync and a score landing on its board; like `check-sign-in.js`.
 	- `tools/test-netlify.js`: every file `index.html`, the manifest or a script names is in `netlify.toml`'s copy list (in `npm test`).
 	- `tools/check-live.js`: the live site signed out: card, manifest, redirects, hidden files (needs Chrome and the internet).
+	- `tools/import-levels.js`: one-time import of old custom levels from Chrome / Edge `localStorage` files (LevelDB, deleted leftovers too): `scan` → dumps in gitignored `old-saves/`, `plan` (dry run), `write` (needs a temporary database function, see WEB_PLAN Part 7). Dev dependencies `classic-level`, `snappyjs`. `tools/test-import.js` tests the reading (in `npm test`).
+	- `tools/move-doc.js`: `node tools/move-doc.js <from> <to>`: `git mv` a doc and correct every tracked file naming it.
 	- `tools/make-icons.js`: `image/icon-192.png` / `icon-512.png` from `lodeRunner.ico`.
 - `supabase/migrations/`: `loderunner_level`, `loderunner_hiscore`, `loderunner_save` tables, RLS, RPCs `loderunner_throw_away` / `loderunner_restore`.
 - `supabase/checks/loderunner-access.sql`: rolled-back RLS proof, run with `execute_sql`; must end `ALL PASS`.
