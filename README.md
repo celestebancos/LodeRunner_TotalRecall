@@ -1,6 +1,29 @@
-<a target="_blank" href="http://loderunnerwebgame.com/LodeRunner/">Lode Runner - Total Recall</a>
+<a target="_blank" href="https://loderunner.claudiu.win">Lode Runner - Total Recall</a>
 =======================================
 ## (超級運動員 - 全面回憶)
+
+The family's fork of [SimonHung's Lode Runner - Total Recall](https://github.com/SimonHung/LodeRunner_TotalRecall), with everybody's levels, high scores and progress in the family database.
+
+## Playing it
+
+The game is at **https://loderunner.claudiu.win**. Sign in with your family account (the same email and password as the other family games; signing in to one signs you in to all of them). A parent can switch it off per child in the admin panel, like the other games.
+
+In Edge, the *App available* button in the address bar (or *Apps → Install this site as an app*) puts it on the desktop and Start menu with its own icon.
+
+Updating the game is merging to `master`: Netlify publishes it within a minute or two, and every computer has the new version on its next reload.
+
+## Running it locally
+
+```bash
+npm install
+npm start
+```
+
+then open `http://127.0.0.1:8081/`. There is no build step: the files here are what runs.
+
+Locally it talks to the real family database, so you sign in with a real account. The browser checks (`node tools/check-sign-in.js`, `check-levels.js`, `check-scores.js`) instead run headless Chrome against a pretend Supabase with made-up accounts (`tools/pretend-supabase.js`), so nothing is saved for real. `npm test` runs the tests.
+
+## About the game
 
 This program build with Javascript + [CreateJS](http://www.createjs.com).
 
@@ -89,6 +112,6 @@ This program build with Javascript + [CreateJS](http://www.createjs.com).
 
 
 ### * PLAY
-<a target="_blank" href="https://loderunnerwebgame.netlify.app/">https://loderunnerwebgame.netlify.app/</a>
+<a target="_blank" href="https://loderunner.claudiu.win">https://loderunner.claudiu.win</a>
 
 ------------------------------------
